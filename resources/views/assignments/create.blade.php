@@ -531,78 +531,84 @@
             </div>
 
             {{-- LOADING, DELIVERY AND FREIGHT --}}
-            <div class="assignment-section">
-                <h2 class="assignment-section-title">Loading &amp; Delivery</h2>
+<div class="assignment-section">
+    <h2 class="assignment-section-title">Loading &amp; Delivery</h2>
 
-                <div class="assignment-grid">
+    <div class="assignment-grid">
 
-                    {{-- Loading Date --}}
-                    <div class="assignment-field">
-                        <label for="loading_date">Loading Date</label>
-                        <input
-                            type="date"
-                            id="loading_date"
-                            name="loading_date"
-                            value="{{ old('loading_date') }}"
-                            class="assignment-input"
-                        >
-                        @error('loading_date')
-                            <div class="assignment-error">{{ $message }}</div>
-                        @enderror
-                    </div>
+        {{-- Loading Date --}}
+        <div class="assignment-field">
+            <label for="loading_date">
+                Loading Date <span class="required-mark">*</span>
+            </label>
+            <input
+                type="date"
+                id="loading_date"
+                name="loading_date"
+                value="{{ old('loading_date') }}"
+                class="assignment-input"
+                required
+            >
+            @error('loading_date')
+                <div class="assignment-error">{{ $message }}</div>
+            @enderror
+        </div>
 
-                    {{-- Delivery Date --}}
-                    <div class="assignment-field">
-                        <label for="delivery_date">Delivery Date</label>
-                        <input
-                            type="date"
-                            id="delivery_date"
-                            name="delivery_date"
-                            value="{{ old('delivery_date') }}"
-                            class="assignment-input"
-                        >
-                        @error('delivery_date')
-                            <div class="assignment-error">{{ $message }}</div>
-                        @enderror
-                    </div>
+        {{-- Delivery Date --}}
+        <div class="assignment-field">
+            <label for="delivery_date">
+                Delivery Date <span class="required-mark">*</span>
+            </label>
+            <input
+                type="date"
+                id="delivery_date"
+                name="delivery_date"
+                value="{{ old('delivery_date') }}"
+                class="assignment-input"
+                required
+            >
+            @error('delivery_date')
+                <div class="assignment-error">{{ $message }}</div>
+            @enderror
+        </div>
 
-                    {{-- Freight Amount --}}
-                    <div class="assignment-field">
-                        <label for="freight_amount">Freight Amount</label>
-                        <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            max="99999999.99"
-                            id="freight_amount"
-                            name="freight_amount"
-                            value="{{ old('freight_amount') }}"
-                            class="assignment-input"
-                            placeholder="0.00"
-                        >
-                        @error('freight_amount')
-                            <div class="assignment-error">{{ $message }}</div>
-                        @enderror
-                    </div>
+        {{-- Freight Amount --}}
+        <div class="assignment-field">
+            <label for="freight_amount">Freight Amount</label>
+            <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="99999999.99"
+                id="freight_amount"
+                name="freight_amount"
+                value="{{ old('freight_amount') }}"
+                class="assignment-input"
+                placeholder="0.00"
+            >
+            @error('freight_amount')
+                <div class="assignment-error">{{ $message }}</div>
+            @enderror
+        </div>
 
-                    {{-- Notes --}}
-                    <div class="assignment-field">
-                        <label for="notes">Notes</label>
-                        <input
-                            type="text"
-                            id="notes"
-                            name="notes"
-                            value="{{ old('notes') }}"
-                            class="assignment-input"
-                            placeholder="Additional notes"
-                        >
-                        @error('notes')
-                            <div class="assignment-error">{{ $message }}</div>
-                        @enderror
-                    </div>
+        {{-- Notes --}}
+        <div class="assignment-field">
+            <label for="notes">Notes</label>
+            <input
+                type="text"
+                id="notes"
+                name="notes"
+                value="{{ old('notes') }}"
+                class="assignment-input"
+                placeholder="Additional notes"
+            >
+            @error('notes')
+                <div class="assignment-error">{{ $message }}</div>
+            @enderror
+        </div>
 
-                </div>
-            </div>
+    </div>
+</div>
 
             {{-- FORM ACTIONS --}}
             <div class="assignment-form-actions">
@@ -637,8 +643,9 @@
                 </h3>
 
                 <p>
-                    The selected driver has a Pending Leave request
-                    that overlaps with this assignment's date range.
+                   The selected driver has a Pending Leave request
+                    that overlaps with this assignment's operational period
+                    (Loading Date to Delivery Date).
                 </p>
 
                 <p>

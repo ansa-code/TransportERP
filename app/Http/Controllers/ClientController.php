@@ -235,13 +235,12 @@ class ClientController extends Controller
             ],
 
             'email' => [
-                'nullable',
-                'string',
-                'email:rfc,dns',
-                'max:255',
-                'unique:clients,email',
-                new RejectMisspelledEmailDomain(),
-            ],
+    'nullable',
+    'string',
+    'email:rfc',
+    'max:255',
+    'unique:clients,email',
+],
 
             'address' => [
                 'required',
@@ -491,14 +490,12 @@ class ClientController extends Controller
             ],
 
             'email' => [
-                'nullable',
-                'string',
-                'email:rfc,dns',
-                'max:255',
-                Rule::unique('clients', 'email')->ignore($client->id),
-                new RejectMisspelledEmailDomain(),
-            ],
-
+    'nullable',
+    'string',
+    'email:rfc',
+    'max:255',
+    Rule::unique('clients', 'email')->ignore($client->id),
+],
             'address' => [
                 'required',
                 'string',

@@ -16,6 +16,8 @@
         'trip_ids',
         $invoice->trips->pluck('id')->toArray()
     );
+
+    $originalClientId = old('client_id', $invoice->client_id);
 @endphp
 
 <div class="invoice-edit-page">
@@ -87,7 +89,7 @@
                         @foreach($clients as $client)
                             <option
                                 value="{{ $client->id }}"
-                                {{ old('client_id', $invoice->client_id) == $client->id ? 'selected' : '' }}
+                                {{ $originalClientId == $client->id ? 'selected' : '' }}
                             >
                                 {{ $client->client_name }}
                             </option>
@@ -309,7 +311,7 @@
                             </tr>
                         </thead>
 
-                        <tbody>
+                        <tbody id="fuel-recovery-body">
                             @forelse($fuels as $fuel)
                                 @php
                                     $currentRecovery = $invoice->fuelRecoveries
@@ -515,6 +517,7 @@
 
     </form>
 </div>
+
 <style>
 .invoice-edit-page {
     width: 100%;
@@ -1077,6 +1080,7 @@
     }
 }
 </style>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -1089,6 +1093,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const assignmentOptions = document.getElementById('assignment-options');
     const tripOptions = document.getElementById('trip-options');
+
+    const fuelBody = document.getElementById('fuel-recovery-body');
+
+    const originalClientId = String(@json($invoice->client_id));
 
     const oldAssignmentIds = @json($selectedAssignmentIds);
     const oldTripIds = @json($selectedTripIds);
@@ -1210,91 +1218,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
 
-    // LOAD SELECTED CLIENT RECORDS
-
-    let requestNumber = 0;
-
-    async function loadClientRecords(restoreOldValues = false) {
-
-        const currentRequest = ++requestNumber;
-        const selectedClientId = clientSelect.value;
-
-        assignmentControl.populate([]);
-        tripControl.populate([]);
-
-        if (!selectedClientId) {
-            return;
-        }
-
-        const assignmentTrigger =
-            assignmentDropdown.querySelector('.multi-select-trigger');
-
-        const tripTrigger =
-            tripDropdown.querySelector('.multi-select-trigger');
-
-        assignmentTrigger.disabled = true;
-        tripTrigger.disabled = true;
-
-        try {
-
-            const response = await fetch(
-                "{{ url('invoices/client-records') }}/" +
-                encodeURIComponent(selectedClientId),
-                {
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error('Unable to load client records.');
-            }
-
-            const data = await response.json();
-
-            if (currentRequest !== requestNumber) {
-                return;
-            }
-
-            assignmentControl.populate(
-                data.assignments,
-                restoreOldValues ? oldAssignmentIds : []
-            );
-
-            tripControl.populate(
-                data.trips,
-                restoreOldValues ? oldTripIds : []
-            );
-
-        } catch (error) {
-
-            console.error('Client records loading error:', error);
-
-            assignmentOptions.innerHTML =
-                '<p class="multi-select-empty">Unable to load assignments.</p>';
-
-            tripOptions.innerHTML =
-                '<p class="multi-select-empty">Unable to load trips.</p>';
-
-        } finally {
-
-            if (currentRequest === requestNumber) {
-                assignmentTrigger.disabled = false;
-                tripTrigger.disabled = false;
-            }
-        }
-    }
-
-
-    clientSelect.addEventListener('change', function () {
-        loadClientRecords(false);
-    });
-
-    // RESTORE EXISTING INVOICE SELECTIONS
-    loadClientRecords(true);
-
-
     // INVOICE CALCULATIONS
 
     const subtotalInput = document.getElementById('subtotal');
@@ -1395,6 +1318,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const vat = subtotal * vatPercent / 100;
         const fuel = getFuelTotal();
+
         const total = subtotal + vat + fuel + other;
 
         document.getElementById('preview-subtotal').textContent = money(subtotal);
@@ -1409,41 +1333,279 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
 
-    // FUEL CHECKBOXES
+    // FUEL RECOVERY ROWS
 
-    document.querySelectorAll('.fuel-checkbox').forEach(function (checkbox) {
+    function showEmptyFuelMessage(message) {
 
-        checkbox.addEventListener('change', function () {
+        fuelBody.innerHTML = '';
 
-            const fuelId = this.dataset.fuelId;
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
 
-            const amountInput = document.querySelector(
-                '.fuel-amount-input[data-fuel-id="' + fuelId + '"]'
+        cell.colSpan = 5;
+        cell.className = 'empty-fuel-message';
+        cell.textContent = message;
+
+        row.appendChild(cell);
+        fuelBody.appendChild(row);
+    }
+
+
+    function renderFuelRecords(fuels) {
+
+        fuelBody.innerHTML = '';
+
+        const availableFuels = (fuels || []).filter(function (fuel) {
+
+            const recoveries = Array.isArray(fuel.recoveries)
+                ? fuel.recoveries
+                : [];
+
+            const recoveredAmount = recoveries.reduce(
+                function (total, recovery) {
+                    return total + (parseFloat(recovery.recovery_amount) || 0);
+                },
+                0
             );
 
-            if (!amountInput) {
-                return;
-            }
+            const reimbursementAmount =
+                parseFloat(fuel.reimbursement_amount) || 0;
 
-            amountInput.disabled = !this.checked;
+            fuel.remainingAmount = Math.max(
+                reimbursementAmount - recoveredAmount,
+                0
+            );
 
-            if (!this.checked) {
-                amountInput.value = '0.00';
-            }
-
-            calculateInvoice();
+            return fuel.remainingAmount > 0;
         });
+
+        if (availableFuels.length === 0) {
+            showEmptyFuelMessage(
+                'No outstanding reimbursable fuel entries available for this client.'
+            );
+            return;
+        }
+
+        availableFuels.forEach(function (fuel) {
+
+            const row = document.createElement('tr');
+
+            row.className = 'fuel-row';
+            row.dataset.fuelId = fuel.id;
+            row.dataset.remaining = fuel.remainingAmount.toFixed(2);
+
+            const entryCell = document.createElement('td');
+            const entryStrong = document.createElement('strong');
+
+            entryStrong.textContent =
+                fuel.fuel_entry_no || ('Fuel #' + fuel.id);
+
+            entryCell.appendChild(entryStrong);
+
+            const vehicleCell = document.createElement('td');
+            vehicleCell.textContent =
+                fuel.vehicle?.plate_number || '—';
+
+            const clientCell = document.createElement('td');
+            clientCell.textContent =
+                fuel.client?.client_name || '—';
+
+            const availableCell = document.createElement('td');
+            availableCell.textContent =
+                'AED ' + fuel.remainingAmount.toFixed(2);
+
+            const recoverCell = document.createElement('td');
+
+            const inputWrap = document.createElement('div');
+            inputWrap.className = 'recovery-input-wrap';
+
+            const checkbox = document.createElement('input');
+
+            checkbox.type = 'checkbox';
+            checkbox.className = 'fuel-checkbox';
+            checkbox.dataset.fuelId = fuel.id;
+
+            const amountInput = document.createElement('input');
+
+            amountInput.type = 'number';
+            amountInput.className = 'fuel-amount-input';
+            amountInput.dataset.fuelId = fuel.id;
+            amountInput.value = '0.00';
+            amountInput.min = '0';
+            amountInput.max = fuel.remainingAmount.toFixed(2);
+            amountInput.step = '0.01';
+            amountInput.disabled = true;
+
+            inputWrap.appendChild(checkbox);
+            inputWrap.appendChild(amountInput);
+
+            recoverCell.appendChild(inputWrap);
+
+            row.appendChild(entryCell);
+            row.appendChild(vehicleCell);
+            row.appendChild(clientCell);
+            row.appendChild(availableCell);
+            row.appendChild(recoverCell);
+
+            fuelBody.appendChild(row);
+        });
+    }
+
+
+    // FUEL CHECKBOXES — ALSO WORK FOR AJAX-LOADED ROWS
+
+    fuelBody.addEventListener('change', function (event) {
+
+        if (!event.target.classList.contains('fuel-checkbox')) {
+            return;
+        }
+
+        const checkbox = event.target;
+        const fuelId = checkbox.dataset.fuelId;
+
+        const amountInput = fuelBody.querySelector(
+            '.fuel-amount-input[data-fuel-id="' + fuelId + '"]'
+        );
+
+        if (!amountInput) {
+            return;
+        }
+
+        amountInput.disabled = !checkbox.checked;
+
+        if (!checkbox.checked) {
+            amountInput.value = '0.00';
+        }
+
+        calculateInvoice();
     });
 
 
-    document.querySelectorAll('.fuel-amount-input').forEach(function (input) {
-        input.addEventListener('input', calculateInvoice);
+    fuelBody.addEventListener('input', function (event) {
+
+        if (event.target.classList.contains('fuel-amount-input')) {
+            calculateInvoice();
+        }
     });
 
 
     subtotalInput.addEventListener('input', calculateInvoice);
     vatPercentInput.addEventListener('input', calculateInvoice);
     otherReimbursementInput.addEventListener('input', calculateInvoice);
+
+
+    // LOAD RECORDS FOR SELECTED CLIENT
+
+    let requestNumber = 0;
+
+    async function loadClientRecords(restoreOldValues = false) {
+
+        const currentRequest = ++requestNumber;
+        const selectedClientId = clientSelect.value;
+
+        assignmentControl.populate([]);
+        tripControl.populate([]);
+
+        showEmptyFuelMessage(
+            selectedClientId
+                ? 'Loading fuel records...'
+                : 'Please select a client first.'
+        );
+
+        calculateInvoice();
+
+        if (!selectedClientId) {
+            return;
+        }
+
+        const assignmentTrigger =
+            assignmentDropdown.querySelector('.multi-select-trigger');
+
+        const tripTrigger =
+            tripDropdown.querySelector('.multi-select-trigger');
+
+        assignmentTrigger.disabled = true;
+        tripTrigger.disabled = true;
+
+        try {
+
+            const response = await fetch(
+                "{{ url('invoices/client-records') }}/" +
+                encodeURIComponent(selectedClientId),
+                {
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Unable to load client records.');
+            }
+
+            const data = await response.json();
+
+            if (currentRequest !== requestNumber) {
+                return;
+            }
+
+            assignmentControl.populate(
+                data.assignments || [],
+                restoreOldValues ? oldAssignmentIds : []
+            );
+
+            tripControl.populate(
+                data.trips || [],
+                restoreOldValues ? oldTripIds : []
+            );
+
+            /*
+             * On initial edit load, preserve server-rendered fuel rows
+             * for the invoice's existing client.
+             *
+             * If the client was changed before a validation error,
+             * load the newly selected client's fuel rows.
+             *
+             * On an actual client change, always load new fuel rows.
+             */
+            if (
+                !restoreOldValues ||
+                String(selectedClientId) !== originalClientId
+            ) {
+                renderFuelRecords(data.fuels || []);
+            }
+
+        } catch (error) {
+
+            console.error('Client records loading error:', error);
+
+            if (currentRequest === requestNumber) {
+
+                assignmentOptions.innerHTML =
+                    '<p class="multi-select-empty">Unable to load assignments.</p>';
+
+                tripOptions.innerHTML =
+                    '<p class="multi-select-empty">Unable to load trips.</p>';
+
+                showEmptyFuelMessage(
+                    'Unable to load fuel records. Please try again.'
+                );
+            }
+
+        } finally {
+
+            if (currentRequest === requestNumber) {
+                assignmentTrigger.disabled = false;
+                tripTrigger.disabled = false;
+                calculateInvoice();
+            }
+        }
+    }
+
+
+    clientSelect.addEventListener('change', function () {
+        loadClientRecords(false);
+    });
 
 
     // DATE LIMITS
@@ -1471,7 +1633,12 @@ document.addEventListener('DOMContentLoaded', function () {
     billingStart.addEventListener('change', updateDateLimits);
 
     updateDateLimits();
+
+    // INITIAL CALCULATION
     calculateInvoice();
+
+    // LOAD CLIENT RECORDS AND RESTORE EXISTING SELECTIONS
+    loadClientRecords(true);
 
 });
 </script>

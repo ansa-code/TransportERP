@@ -136,12 +136,6 @@ class TripController extends Controller
                 Carbon::parse($validated['trip_start'])->toDateString()
             );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Driver & Vehicle Conflict Validation
-        |--------------------------------------------------------------------------
-        */
-
         $this->validateTripResourceConflicts($validated);
 
         /*
@@ -419,7 +413,6 @@ class TripController extends Controller
                 'POD file size cannot exceed 5 MB.',
         ];
     }
-
     /*
     |--------------------------------------------------------------------------
     | Driver & Vehicle Conflict Validation
@@ -431,65 +424,109 @@ class TripController extends Controller
         ?int $ignoreTripId = null
     ): void {
 
-        $tripStartDate = Carbon::parse(
-            $data['trip_start']
-        )->toDateString();
+        $tripStart = Carbon::parse($data['trip_start']);
 
-        $tripEndDate = !empty($data['trip_end'])
-            ? Carbon::parse($data['trip_end'])->toDateString()
-            : $tripStartDate;
+        $tripEnd = !empty($data['trip_end'])
+            ? Carbon::parse($data['trip_end'])
+            : null;
+
+        $tripStartDate = $tripStart->toDateString();
+        $tripEndDate = $tripEnd?->toDateString();
 
         /*
         |--------------------------------------------------------------------------
         | Assignment Conflict Query
         |--------------------------------------------------------------------------
+        |
+        | Assignment dates are DATE fields, not DATETIME fields.
+        | Therefore, assignment commitments are checked by date range.
+        |
+        | Reserved statuses:
+        | Planned, Active, Assigned, In Transit, Suspended.
+        |
+        | Released statuses:
+        | Delivered, Completed (legacy), Closed, Cancelled.
+        |
+        | Suspended remains reserved to preserve existing suspension
+        | and resource-allocation protection.
+        |
         */
 
         $assignmentQuery = Assignment::query()
-            ->where(function ($query) {
-                $query->whereNull('status')
-                    ->orWhereIn('status', [
-                        'Planned',
-                        'Assigned',
-                        'Active',
-                        'In Transit',
-                        'Delivered',
-                        'Suspended',
-                    ]);
+            ->whereIn('status', [
+                'Planned',
+                'Active',
+                'Assigned',
+                'In Transit',
+                'Suspended',
+            ])
+            ->whereNotNull('start_date')
+            ->where(function ($query) use ($tripEndDate) {
+                if ($tripEndDate !== null) {
+                    $query->whereDate('start_date', '<=', $tripEndDate);
+                }
             })
-            ->whereDate('start_date', '<=', $tripEndDate)
-            ->whereDate('end_date', '>=', $tripStartDate);
+            ->where(function ($query) use ($tripStartDate) {
+                $query->whereNull('end_date')
+                    ->orWhereDate('end_date', '>=', $tripStartDate);
+            });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Exclude Assignment Linked To This Trip
+        |--------------------------------------------------------------------------
+        |
+        | A trip must not conflict with the assignment selected for itself.
+        |
+        */
+
+        if (!empty($data['assignment_id'])) {
+            $assignmentQuery->where(
+                'id',
+                '!=',
+                $data['assignment_id']
+            );
+        }
 
         /*
         |--------------------------------------------------------------------------
         | Existing Trip Conflict Query
         |--------------------------------------------------------------------------
+        |
+        | Planned, Assigned, In Transit and Delivered Trips are checked.
+        |
+        | Delivered Trips are included because Jira explicitly requires
+        | blocking if the driver or vehicle remains committed during
+        | an overlapping time period.
+        |
+        | Closed and Cancelled Trips are excluded.
+        |
+        | Half-open interval:
+        |
+        | Existing trip_start < New trip_end
+        | AND
+        | Existing trip_end > New trip_start
+        |
+        | This allows an exact handover when one trip ends at the same
+        | time another trip starts.
+        |
         */
 
         $existingTripQuery = Trip::query()
-            ->where(function ($query) {
-                $query->whereNull('status')
-                    ->orWhereIn('status', [
-                        'Planned',
-                        'Assigned',
-                        'In Transit',
-                        'Delivered',
-                    ]);
+            ->whereIn('status', [
+                'Planned',
+                'Assigned',
+                'In Transit',
+                'Delivered',
+            ])
+            ->where(function ($query) use ($tripEnd) {
+                if ($tripEnd !== null) {
+                    $query->where('trip_start', '<', $tripEnd);
+                }
             })
-            ->whereDate('trip_start', '<=', $tripEndDate)
-            ->where(function ($query) use ($tripStartDate) {
-                $query->whereDate(
-                    'trip_end',
-                    '>=',
-                    $tripStartDate
-                )->orWhere(function ($query) use ($tripStartDate) {
-                    $query->whereNull('trip_end')
-                        ->whereDate(
-                            'trip_start',
-                            '>=',
-                            $tripStartDate
-                        );
-                });
+            ->where(function ($query) use ($tripStart) {
+                $query->whereNull('trip_end')
+                    ->orWhere('trip_end', '>', $tripStart);
             });
 
         /*
@@ -562,6 +599,7 @@ class TripController extends Controller
             throw ValidationException::withMessages($errors);
         }
     }
+
     /*
     |--------------------------------------------------------------------------
     | Show Trip

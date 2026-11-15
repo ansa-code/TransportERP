@@ -537,68 +537,45 @@
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
                     </div>
+                   
                     {{-- Loading Date --}}
-                    <div class="form-group">
-                        <label for="loading_date" class="form-label">Loading Date</label>
-                        <input
-                            type="date"
-                            name="loading_date"
-                            id="loading_date"
-                            class="form-control"
-                            value="{{ old('loading_date', $assignment->loading_date ? \Illuminate\Support\Carbon::parse($assignment->loading_date)->format('Y-m-d') : '') }}"
-                        >
-                        @error('loading_date')
-                            <div class="validation-error">{{ $message }}</div>
-                        @enderror
-                    </div>
+<div class="form-group">
+    <label for="loading_date" class="form-label">
+        Loading Date <span class="required-mark">*</span>
+    </label>
+    <input
+        type="date"
+        name="loading_date"
+        id="loading_date"
+        class="form-control"
+        value="{{ old('loading_date', $assignment->loading_date ? \Illuminate\Support\Carbon::parse($assignment->loading_date)->format('Y-m-d') : '') }}"
+        required
+    >
+    @error('loading_date')
+        <div class="validation-error">{{ $message }}</div>
+    @enderror
+</div>
 
-                    {{-- Delivery Date --}}
-                    <div class="form-group">
-                        <label for="delivery_date" class="form-label">Delivery Date</label>
-                        <input
-                            type="date"
-                            name="delivery_date"
-                            id="delivery_date"
-                            class="form-control"
-                            value="{{ old('delivery_date', $assignment->delivery_date ? \Illuminate\Support\Carbon::parse($assignment->delivery_date)->format('Y-m-d') : '') }}"
-                        >
-                        <div class="form-help">Delivery can be on the loading date or a later date.</div>
-                        @error('delivery_date')
-                            <div class="validation-error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    {{-- Freight Amount --}}
-                    <div class="form-group">
-                        <label for="freight_amount" class="form-label">Freight Amount</label>
-                        <input
-                            type="number"
-                            name="freight_amount"
-                            id="freight_amount"
-                            class="form-control"
-                            value="{{ old('freight_amount', $assignment->freight_amount) }}"
-                            min="0"
-                            max="99999999.99"
-                            step="0.01"
-                        >
-                        @error('freight_amount')
-                            <div class="validation-error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    {{-- Remarks --}}
-                    <div class="form-group full-width">
-                        <label for="remarks" class="form-label">Remarks</label>
-                        <textarea
-                            name="remarks"
-                            id="remarks"
-                            class="form-control"
-                        >{{ old('remarks', $assignment->remarks) }}</textarea>
-                        @error('remarks')
-                            <div class="validation-error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
+{{-- Delivery Date --}}
+<div class="form-group">
+    <label for="delivery_date" class="form-label">
+        Delivery Date <span class="required-mark">*</span>
+    </label>
+    <input
+        type="date"
+        name="delivery_date"
+        id="delivery_date"
+        class="form-control"
+        value="{{ old('delivery_date', $assignment->delivery_date ? \Illuminate\Support\Carbon::parse($assignment->delivery_date)->format('Y-m-d') : '') }}"
+        required
+    >
+    <div class="form-help">
+        Delivery can be on the loading date or a later date.
+    </div>
+    @error('delivery_date')
+        <div class="validation-error">{{ $message }}</div>
+    @enderror
+</div>
                     {{-- Notes --}}
                     <div class="form-group full-width">
                         <label for="notes" class="form-label">Notes</label>
@@ -647,7 +624,8 @@
 
                 <p>
                     This driver has a Pending Leave request
-                    that overlaps with the assignment dates.
+that overlaps with the assignment's operational period
+(Loading Date to Delivery Date).
                 </p>
 
                 <p>

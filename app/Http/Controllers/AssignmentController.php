@@ -163,13 +163,12 @@ class AssignmentController extends Controller
         // Resolve approved leave and designated replacement driver first.
         $replacementNotice = $this->resolveApprovedLeaveReplacement($validated);
 
-        // Check the licence of the actual driver being allocated,
-        // including the replacement driver if one was assigned.
-       $licenseWarning = app(DriverLicenseValidationService::class)
-    ->check(
-        $validated['driver_id'],
-        $validated['start_date']
-    );
+        // Keep existing driver licence validation based on contract start date.
+        $licenseWarning = app(DriverLicenseValidationService::class)
+            ->check(
+                $validated['driver_id'],
+                $validated['start_date']
+            );
 
         // Preserve the existing Pending Leave confirmation workflow.
         $pendingLeaves = $this->checkLeaveConflicts(
@@ -182,7 +181,7 @@ class AssignmentController extends Controller
             return $pendingLeaves;
         }
 
-        // Existing driver and vehicle assignment conflict validation.
+        // Driver and vehicle conflicts use operational dates.
         $this->validateAssignmentConflicts($validated);
 
         $validated['assignment_no'] = $this->generateAssignmentNumber();
@@ -229,8 +228,7 @@ class AssignmentController extends Controller
      * Resolve an approved leave and automatically transfer the assignment
      * to its designated replacement driver when available.
      *
-     * Returns the transfer notification message, or null when no
-     * approved leave overlaps the selected assignment dates.
+     * Leave and replacement allocation checks use Loading Date and Delivery Date.
      */
     private function resolveApprovedLeaveReplacement(array &$data): ?string
     {
@@ -245,8 +243,8 @@ class AssignmentController extends Controller
         $approvedLeaves = Leave::with('replacementDriver')
             ->where('driver_id', $originalDriverId)
             ->where('approval_status', 'Approved')
-            ->whereDate('start_date', '<=', $data['end_date'])
-            ->whereDate('end_date', '>=', $data['start_date'])
+            ->whereDate('start_date', '<=', $data['delivery_date'])
+            ->whereDate('end_date', '>=', $data['loading_date'])
             ->orderBy('start_date')
             ->get();
 
@@ -268,7 +266,7 @@ class AssignmentController extends Controller
         ) {
             throw ValidationException::withMessages([
                 'driver_id' =>
-                    'The selected driver is on approved leave during the selected period, but a single designated replacement driver is not available. Please select another driver.',
+                    'The selected driver is on approved leave during the operational period, but a single designated replacement driver is not available. Please select another driver.',
             ]);
         }
 
@@ -295,18 +293,18 @@ class AssignmentController extends Controller
         $replacementOnLeave = Leave::query()
             ->where('driver_id', $replacementDriverId)
             ->where('approval_status', 'Approved')
-            ->whereDate('start_date', '<=', $data['end_date'])
-            ->whereDate('end_date', '>=', $data['start_date'])
+            ->whereDate('start_date', '<=', $data['delivery_date'])
+            ->whereDate('end_date', '>=', $data['loading_date'])
             ->exists();
 
         if ($replacementOnLeave) {
             throw ValidationException::withMessages([
                 'driver_id' =>
-                    'The replacement driver is also on leave during the selected period. Please select another driver.',
+                    'The replacement driver is also on leave during the operational period. Please select another driver.',
             ]);
         }
 
-        // Check whether the replacement driver already has an overlapping assignment.
+        // Check replacement driver's existing assignments using operational dates.
         $replacementAssignmentConflict = Assignment::query()
             ->where('driver_id', $replacementDriverId)
             ->where(function ($query) {
@@ -319,14 +317,16 @@ class AssignmentController extends Controller
                         'Suspended',
                     ]);
             })
-            ->whereDate('start_date', '<=', $data['end_date'])
-            ->whereDate('end_date', '>=', $data['start_date'])
+            ->whereNotNull('loading_date')
+            ->whereNotNull('delivery_date')
+            ->whereDate('loading_date', '<=', $data['delivery_date'])
+            ->whereDate('delivery_date', '>=', $data['loading_date'])
             ->exists();
 
         if ($replacementAssignmentConflict) {
             throw ValidationException::withMessages([
                 'driver_id' =>
-                    'The replacement driver already has an assignment during the selected date/time. Please select another driver.',
+                    'The replacement driver already has an assignment during the selected operational period. Please select another driver.',
             ]);
         }
 
@@ -401,9 +401,11 @@ class AssignmentController extends Controller
             'remarks' => ['nullable', 'string'],
             'pickup_location' => ['nullable', 'string'],
             'drop_location' => ['nullable', 'string'],
-            'loading_date' => ['nullable', 'date'],
+
+            // Operational dates are mandatory for resource allocation.
+            'loading_date' => ['required', 'date'],
             'delivery_date' => [
-                'nullable',
+                'required',
                 'date',
                 'after_or_equal:loading_date',
             ],
@@ -448,9 +450,11 @@ class AssignmentController extends Controller
             'status.required' => 'Please select an assignment status.',
             'status.in' => 'Please select a valid assignment status.',
 
-            'loading_date.date' => 'Please enter a valid loading date.',
-            'delivery_date.date' => 'Please enter a valid delivery date.',
-            'delivery_date.after_or_equal' => 'The delivery date cannot be before the loading date.',
+            'loading_date.required' => 'Please select the Loading Date. This field is required for vehicle and driver allocation.',
+            'loading_date.date' => 'Please enter a valid Loading Date.',
+            'delivery_date.required' => 'Please select the Delivery Date. This field is required for vehicle and driver allocation.',
+            'delivery_date.date' => 'Please enter a valid Delivery Date.',
+            'delivery_date.after_or_equal' => 'Delivery Date cannot be before the Loading Date.',
 
             'freight_amount.numeric' => 'Freight amount must be a valid number.',
             'freight_amount.min' => 'Freight amount cannot be negative.',
@@ -459,7 +463,8 @@ class AssignmentController extends Controller
         ];
     }
     /**
-     * Validate Leave conflicts against assignment dates.
+     * Validate Leave conflicts against the operational assignment period.
+     * Loading Date and Delivery Date are used instead of contract dates.
      */
     private function checkLeaveConflicts(
         array $data,
@@ -488,8 +493,8 @@ class AssignmentController extends Controller
                 'Rejected',
                 'Cancelled',
             ])
-            ->whereDate('start_date', '<=', $data['end_date'])
-            ->whereDate('end_date', '>=', $data['start_date'])
+            ->whereDate('start_date', '<=', $data['delivery_date'])
+            ->whereDate('end_date', '>=', $data['loading_date'])
             ->orderBy('start_date')
             ->get();
 
@@ -508,9 +513,9 @@ class AssignmentController extends Controller
             })->implode('; ');
 
             throw ValidationException::withMessages([
-                'driver_id' => 'This driver has Approved Leave covering the selected assignment dates: '
+                'driver_id' => 'This driver has Approved Leave covering the selected operational dates: '
                     . $leaveDetails
-                    . '. You cannot assign this driver during approved leave. Please choose another driver or change the assignment dates.',
+                    . '. You cannot assign this driver during approved leave. Please choose another driver or change the Loading Date and Delivery Date.',
             ]);
         }
 
@@ -535,8 +540,8 @@ class AssignmentController extends Controller
             is_array($confirmation)
             && ($confirmation['context'] ?? null) === $context
             && (int) ($confirmation['driver_id'] ?? 0) === (int) $data['driver_id']
-            && ($confirmation['start_date'] ?? null) === $data['start_date']
-            && ($confirmation['end_date'] ?? null) === $data['end_date']
+            && ($confirmation['loading_date'] ?? null) === $data['loading_date']
+            && ($confirmation['delivery_date'] ?? null) === $data['delivery_date']
             && ($confirmation['leave_ids'] ?? []) === $currentLeaveIds;
 
         $adminConfirmed = $request->boolean('confirm_pending_sick_leave');
@@ -553,8 +558,8 @@ class AssignmentController extends Controller
             session()->put('pending_sick_leave_confirmation', [
                 'context' => $context,
                 'driver_id' => (int) $data['driver_id'],
-                'start_date' => $data['start_date'],
-                'end_date' => $data['end_date'],
+                'loading_date' => $data['loading_date'],
+                'delivery_date' => $data['delivery_date'],
                 'leave_ids' => $currentLeaveIds,
             ]);
 
@@ -570,13 +575,13 @@ class AssignmentController extends Controller
         array $data,
         ?int $ignoreId = null
     ): void {
-        // Exact duplicate check.
+        // Exact duplicate check using operational dates.
         $duplicateQuery = Assignment::query()
             ->where('client_id', $data['client_id'])
             ->where('vehicle_id', $data['vehicle_id'])
             ->where('driver_id', $data['driver_id'])
-            ->whereDate('start_date', $data['start_date'])
-            ->whereDate('end_date', $data['end_date'])
+            ->whereDate('loading_date', $data['loading_date'])
+            ->whereDate('delivery_date', $data['delivery_date'])
             ->where(function ($query) {
                 $query->whereNull('status')
                     ->orWhere('status', '!=', 'Cancelled');
@@ -588,11 +593,11 @@ class AssignmentController extends Controller
 
         if ($duplicateQuery->exists()) {
             throw ValidationException::withMessages([
-                'client_id' => 'This trip assignment already exists for the selected driver, vehicle, and client.',
+                'client_id' => 'This assignment already exists for the selected driver, vehicle, client, Loading Date and Delivery Date.',
             ]);
         }
 
-        // Active resource-reserving statuses.
+        // Active resource-reserving assignments are checked by operational dates.
         $overlapQuery = Assignment::query()
             ->where(function ($query) {
                 $query->whereNull('status')
@@ -604,30 +609,34 @@ class AssignmentController extends Controller
                         'Suspended',
                     ]);
             })
-            ->whereDate('start_date', '<=', $data['end_date'])
-            ->whereDate('end_date', '>=', $data['start_date']);
+            ->whereNotNull('loading_date')
+            ->whereNotNull('delivery_date')
+            ->whereDate('loading_date', '<=', $data['delivery_date'])
+            ->whereDate('delivery_date', '>=', $data['loading_date']);
 
         if ($ignoreId !== null) {
             $overlapQuery->where('id', '!=', $ignoreId);
         }
 
+        // Driver conflict is checked independently.
         $driverConflict = (clone $overlapQuery)
             ->where('driver_id', $data['driver_id'])
             ->exists();
 
         if ($driverConflict) {
             throw ValidationException::withMessages([
-                'driver_id' => 'This driver already has an assignment that overlaps with the selected dates. Please choose another driver or change the dates.',
+                'driver_id' => 'This driver already has an assignment during the selected operational period (Loading Date to Delivery Date). Please choose another driver or change the operational dates.',
             ]);
         }
 
+        // Vehicle conflict is checked independently.
         $vehicleConflict = (clone $overlapQuery)
             ->where('vehicle_id', $data['vehicle_id'])
             ->exists();
 
         if ($vehicleConflict) {
             throw ValidationException::withMessages([
-                'vehicle_id' => 'This vehicle already has an assignment that overlaps with the selected dates. Please choose another vehicle or change the dates.',
+                'vehicle_id' => 'This vehicle is already allocated during the selected operational period (Loading Date to Delivery Date). Please choose another vehicle or change the operational dates.',
             ]);
         }
     }
@@ -710,12 +719,12 @@ class AssignmentController extends Controller
             $this->assignmentValidationMessages()
         );
 
-        // Validate the selected driver's licence before updating.
-       $licenseWarning = app(DriverLicenseValidationService::class)
-    ->check(
-        $validated['driver_id'],
-        $validated['start_date']
-    );
+        // Keep existing driver licence validation based on contract start date.
+        $licenseWarning = app(DriverLicenseValidationService::class)
+            ->check(
+                $validated['driver_id'],
+                $validated['start_date']
+            );
 
         $pendingLeaves = $this->checkLeaveConflicts(
             $validated,
