@@ -676,7 +676,54 @@
 
             updateEndDateMinimum();
         }
+         // Exclude the selected main driver from Replacement Driver options.
+        const driverSelect = document.getElementById('driver_id');
+        const replacementSelect = document.getElementById('replacement_driver_id');
 
+        if (driverSelect && replacementSelect) {
+
+            const allReplacementOptions = Array.from(
+                replacementSelect.options
+            ).map(option => option.cloneNode(true));
+
+            function updateReplacementDrivers() {
+
+                const selectedDriver = driverSelect.value;
+                const previousReplacement = replacementSelect.value;
+
+                replacementSelect.innerHTML = '';
+
+                allReplacementOptions.forEach(option => {
+
+                    if (
+                        option.value !== '' &&
+                        option.value === selectedDriver
+                    ) {
+                        return;
+                    }
+
+                    replacementSelect.appendChild(option.cloneNode(true));
+                });
+
+                if (
+                    previousReplacement !== selectedDriver &&
+                    allReplacementOptions.some(option =>
+                        option.value === previousReplacement
+                    )
+                ) {
+                    replacementSelect.value = previousReplacement;
+                } else {
+                    replacementSelect.value = '';
+                }
+            }
+
+            driverSelect.addEventListener(
+                'change',
+                updateReplacementDrivers
+            );
+
+            updateReplacementDrivers();
+        }
     });
 </script>
 

@@ -3,31 +3,17 @@
 
 @php
     $expenseTypes = [
-        'Fuel' => [
-            'Fuel Purchase', 'Diesel', 'Petrol', 'Other',
-        ],
+        'Fuel' => ['Fuel Purchase', 'Diesel', 'Petrol', 'Other'],
         'Maintenance' => [
             'Tyre', 'Battery', 'Washing', 'Oil Change',
             'AC Repair', 'Brake', 'Electrical', 'Spare Parts', 'Other',
         ],
-        'Visa' => [
-            'Visa Fee', 'Medical', 'Emirates ID', 'Other',
-        ],
-        'Fine' => [
-            'Traffic Fine', 'Other',
-        ],
-        'Registration' => [
-            'Registration Fee', 'Renewal', 'Inspection', 'Other',
-        ],
-        'Insurance' => [
-            'Insurance Premium', 'Renewal', 'Other',
-        ],
-        'Admin' => [
-            'Office', 'Stationery', 'Other',
-        ],
-        'Other' => [
-            'Other',
-        ],
+        'Visa' => ['Visa Fee', 'Medical', 'Emirates ID', 'Other'],
+        'Fine' => ['Traffic Fine', 'Other'],
+        'Registration' => ['Registration Fee', 'Renewal', 'Inspection', 'Other'],
+        'Insurance' => ['Insurance Premium', 'Renewal', 'Other'],
+        'Admin' => ['Office', 'Stationery', 'Other'],
+        'Other' => ['Other'],
     ];
 
     $selectedExpenseTypes = old(
@@ -95,6 +81,7 @@
         border-radius: 14px;
         padding: 26px;
         box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+        margin-bottom: 20px;
     }
 
     .section-title {
@@ -543,7 +530,6 @@
                         </div>
                     </div>
 
-                    {{-- INSURANCE FOR --}}
                     <div
                         class="form-group"
                         id="insuranceForGroup"
@@ -576,7 +562,6 @@
                         </select>
                     </div>
 
-                    {{-- VEHICLE --}}
                     <div class="form-group" id="vehicleGroup">
                         <label class="form-label" for="vehicle_id">
                             Vehicle
@@ -609,7 +594,6 @@
                         </div>
                     </div>
 
-                    {{-- DRIVER --}}
                     <div class="form-group" id="driverGroup">
                         <label class="form-label" for="driver_id">
                             Driver
@@ -698,7 +682,7 @@
                                     Trip #{{ $trip->id }}
                                 </option>
                             @endforeach
-                            /select>
+                        </select>
 
                         <div class="help-text">
                             Optional trip reference for operational reporting.
@@ -706,8 +690,236 @@
                     </div>
 
                 </div>
+                {{-- COST BREAKDOWN --}}
+            <div class="form-section">
+                <h2 class="section-title">Cost Breakdown</h2>
+                <p class="section-subtitle">
+                    Update individual costs. Total Amount is calculated automatically.
+                </p>
+
+                <div class="cost-grid">
+
+                    <div class="cost-box">
+                        <label class="cost-label" for="parts_cost">
+                            Parts / Base Cost
+                        </label>
+                        <input
+                            type="number"
+                            name="parts_cost"
+                            id="parts_cost"
+                            class="cost-input"
+                            step="0.01"
+                            min="0"
+                            max="99999999.99"
+                            value="{{ old('parts_cost', $expense->parts_cost ?? '0.00') }}"
+                        >
+                    </div>
+
+                    <div class="cost-box">
+                        <label class="cost-label" for="labour_cost">
+                            Labour Cost
+                        </label>
+                        <input
+                            type="number"
+                            name="labour_cost"
+                            id="labour_cost"
+                            class="cost-input"
+                            step="0.01"
+                            min="0"
+                            max="99999999.99"
+                            value="{{ old('labour_cost', $expense->labour_cost ?? '0.00') }}"
+                        >
+                    </div>
+
+                    <div class="cost-box">
+                        <label class="cost-label" for="other_cost">
+                            Other Cost
+                        </label>
+                        <input
+                            type="number"
+                            name="other_cost"
+                            id="other_cost"
+                            class="cost-input"
+                            step="0.01"
+                            min="0"
+                            max="99999999.99"
+                            value="{{ old('other_cost', $expense->other_cost ?? '0.00') }}"
+                        >
+                    </div>
+
+                    <div class="cost-box total-box">
+                        <label class="cost-label" for="amount">
+                            Total Amount
+                        </label>
+                        <input
+                            type="number"
+                            name="amount"
+                            id="amount"
+                            class="cost-input"
+                            step="0.01"
+                            min="0.01"
+                            value="{{ old('amount', $expense->amount ?? '0.00') }}"
+                            readonly
+                            required
+                        >
+                    </div>
+
+                </div>
             </div>
-            <script>
+
+            {{-- PAYMENT & RECOVERY --}}
+            <div class="form-section">
+                <h2 class="section-title">Payment & Recovery</h2>
+                <p class="section-subtitle">
+                    Update payment status and client recovery information.
+                </p>
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label class="form-label" for="payment_status">
+                            Payment Status <span class="required">*</span>
+                        </label>
+
+                        <select
+                            name="payment_status"
+                            id="payment_status"
+                            class="form-control"
+                            required
+                        >
+                            <option
+                                value="Pending"
+                                {{ old('payment_status', $expense->payment_status) === 'Pending' ? 'selected' : '' }}
+                            >
+                                Pending
+                            </option>
+
+                            <option
+                                value="Paid"
+                                {{ old('payment_status', $expense->payment_status) === 'Paid' ? 'selected' : '' }}
+                            >
+                                Paid
+                            </option>
+
+                            <option
+                                value="Cancelled"
+                                {{ old('payment_status', $expense->payment_status) === 'Cancelled' ? 'selected' : '' }}
+                            >
+                                Cancelled
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="payment_method_reference">
+                            Payment Method / Reference
+                        </label>
+
+                        <input
+                            type="text"
+                            name="payment_method_reference"
+                            id="payment_method_reference"
+                            class="form-control"
+                            value="{{ old('payment_method_reference', $expense->payment_method_reference) }}"
+                            placeholder="e.g. Bank Transfer / Ref #"
+                        >
+                        <div class="help-text">
+                            Required when Payment Status is Paid.
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="reimbursable">
+                            Reimbursable <span class="required">*</span>
+                        </label>
+
+                        <select
+                            name="reimbursable"
+                            id="reimbursable"
+                            class="form-control"
+                            required
+                        >
+                            <option
+                                value="0"
+                                {{ (string) old('reimbursable', $expense->reimbursable ? '1' : '0') === '0' ? 'selected' : '' }}
+                            >
+                                No
+                            </option>
+
+                            <option
+                                value="1"
+                                {{ (string) old('reimbursable', $expense->reimbursable ? '1' : '0') === '1' ? 'selected' : '' }}
+                            >
+                                Yes
+                            </option>
+                        </select>
+
+                        <div class="help-text">
+                            Yes means the expense may be recovered from the client.
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="receipt">
+                            Receipt
+                        </label>
+
+                        <input
+                            type="file"
+                            name="receipt"
+                            id="receipt"
+                            class="form-control"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                        >
+
+                        <div class="help-text">
+                            Optional JPG, JPEG, PNG or PDF. Leave blank to retain the existing receipt.
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            {{-- REMARKS --}}
+            <div class="form-section">
+                <h2 class="section-title">Remarks</h2>
+                <p class="section-subtitle">
+                    Additional information for audit and record keeping.
+                </p>
+
+                <div class="form-group full-width">
+                    <label class="form-label" for="remarks">
+                        Remarks
+                    </label>
+
+                    <textarea
+                        name="remarks"
+                        id="remarks"
+                        class="form-control"
+                        rows="5"
+                        placeholder="Enter any additional remarks..."
+                    >{{ old('remarks', $expense->remarks) }}</textarea>
+                </div>
+            </div>
+
+            {{-- ACTIONS --}}
+            <div class="action-row">
+                <a
+                    href="{{ route('expenses.index') }}"
+                    class="cancel-btn"
+                >
+                    Cancel
+                </a>
+
+                <button type="submit" class="save-btn">
+                    Update Expense
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+<script>
 document.addEventListener('DOMContentLoaded', function () {
 
     const expenseTypes = @json($expenseTypes);
@@ -742,25 +954,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const expenseEditForm = document.getElementById('expenseEditForm');
 
-    // Jira requirement: Maximum 8 whole-number digits for individual costs.
     const costLimit = 99999999.99;
     const costErrorMessage = 'Please enter a cost figure of up to 8 digits.';
 
-    const costFields = [partsCost, labourCost, otherCost];
-
-    costFields.forEach(function (field) {
-        field.addEventListener('input', function () {
-            const value = parseFloat(field.value);
-
-            if (field.value !== '' && value > costLimit) {
-                field.setCustomValidity(costErrorMessage);
-            } else {
-                field.setCustomValidity('');
-            }
-        });
-    });
-
-    let selectedTypesOnLoad = initialExpenseTypes.slice();
+    const costFields = [partsCost, labourCost, otherCost].filter(Boolean);
 
     /*
      * Render selected Expense Type chips.
@@ -795,7 +992,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /*
-     * Build Expense Type checkboxes for the selected category.
+     * Build Expense Type checkboxes.
      */
     function renderExpenseTypes(typesToSelect = []) {
 
@@ -842,7 +1039,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const category = categorySelect.value;
         const insuranceFor = insuranceForSelect.value;
 
-        // Reset required indicators and requirements.
         vehicleSelect.required = false;
         driverSelect.required = false;
         insuranceForSelect.required = false;
@@ -850,7 +1046,6 @@ document.addEventListener('DOMContentLoaded', function () {
         vehicleRequiredStar.style.display = 'none';
         driverRequiredStar.style.display = 'none';
 
-        // Default: optional Vehicle and Driver fields remain visible.
         vehicleGroup.style.display = '';
         driverGroup.style.display = '';
         insuranceForGroup.style.display = 'none';
@@ -859,8 +1054,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             vehicleSelect.required = true;
             vehicleRequiredStar.style.display = '';
-
-            // Driver remains optional.
 
         } else if (
             category === 'Maintenance' ||
@@ -906,7 +1099,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             } else {
 
-                // Select insurance target before choosing its record.
                 vehicleGroup.style.display = 'none';
                 driverGroup.style.display = 'none';
 
@@ -921,10 +1113,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             vehicleSelect.value = '';
             driverSelect.value = '';
-
-        } else {
-
-            // Fine and Other retain their existing optional relationship behavior.
         }
     }
 
@@ -932,6 +1120,10 @@ document.addEventListener('DOMContentLoaded', function () {
      * Calculate total cost.
      */
     function calculateTotal() {
+
+        if (!partsCost || !labourCost || !otherCost || !amount) {
+            return;
+        }
 
         const parts = parseFloat(partsCost.value) || 0;
         const labour = parseFloat(labourCost.value) || 0;
@@ -945,15 +1137,23 @@ document.addEventListener('DOMContentLoaded', function () {
      */
     function updatePaymentReference() {
 
-        if (paymentStatus.value === 'Paid') {
+        if (!paymentStatus || !paymentReference) {
+            return;
+        }
 
+        if (paymentStatus.value === 'Paid') {
             paymentReference.required = true;
-            paymentReferenceRequired.style.display = 'inline';
+
+            if (paymentReferenceRequired) {
+                paymentReferenceRequired.style.display = 'inline';
+            }
 
         } else {
-
             paymentReference.required = false;
-            paymentReferenceRequired.style.display = 'none';
+
+            if (paymentReferenceRequired) {
+                paymentReferenceRequired.style.display = 'none';
+            }
         }
     }
 
@@ -975,12 +1175,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /*
-     * When the category changes, clear the previous category's
-     * selected types and reset category-specific associations.
+     * When category changes, reset old category selections.
      */
     categorySelect.addEventListener('change', function () {
-
-        selectedTypesOnLoad = [];
 
         insuranceForSelect.value = '';
         vehicleSelect.value = '';
@@ -995,7 +1192,6 @@ document.addEventListener('DOMContentLoaded', function () {
      */
     insuranceForSelect.addEventListener('change', function () {
 
-        // The previous target is no longer applicable.
         vehicleSelect.value = '';
         driverSelect.value = '';
 
@@ -1003,34 +1199,52 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /*
-     * Initial page load: preserve saved/old values.
+     * Cost input listeners.
      */
-    renderExpenseTypes(selectedTypesOnLoad);
+    costFields.forEach(function (field) {
+
+        field.addEventListener('input', function () {
+
+            const value = parseFloat(field.value);
+
+            if (field.value !== '' && value > costLimit) {
+                field.setCustomValidity(costErrorMessage);
+            } else {
+                field.setCustomValidity('');
+            }
+
+            calculateTotal();
+        });
+    });
+
+    /*
+     * Initial page load: preserve saved values.
+     */
+    renderExpenseTypes(initialExpenseTypes);
     updateCategoryFields();
     calculateTotal();
     updatePaymentReference();
 
-    partsCost.addEventListener('input', calculateTotal);
-    labourCost.addEventListener('input', calculateTotal);
-    otherCost.addEventListener('input', calculateTotal);
-
-    paymentStatus.addEventListener('change', updatePaymentReference);
+    if (paymentStatus) {
+        paymentStatus.addEventListener('change', updatePaymentReference);
+    }
 
     /*
-     * Client-side validation.
-     * Controller validation remains the final authority.
+     * Final form validation.
      */
     expenseEditForm.addEventListener('submit', function (event) {
 
-        // Jira validation for all three individual cost fields.
         for (const field of costFields) {
+
             const value = parseFloat(field.value);
 
             if (field.value !== '' && value > costLimit) {
+
                 event.preventDefault();
                 field.setCustomValidity(costErrorMessage);
                 field.reportValidity();
                 field.focus();
+
                 return;
             }
 
