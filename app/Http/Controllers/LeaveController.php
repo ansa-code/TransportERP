@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Assignment;
 use App\Models\Driver;
 use App\Models\Leave;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class LeaveController extends Controller
 {
@@ -127,66 +129,31 @@ class LeaveController extends Controller
             'end_date.after_or_equal' => 'Leave end date must be today or later than the start date.',
         ]);
 
+        $this->validateAssignmentAndReplacement(
+            $validated
+        );
+
         if (
             !empty($validated['replacement_driver_id']) &&
             (int) $validated['replacement_driver_id'] === (int) $validated['driver_id']
         ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'replacement_driver_id' =>
-                        'Replacement Driver cannot be the same as the main driver.',
-                ]);
+            throw ValidationException::withMessages([
+                'replacement_driver_id' =>
+                    'Replacement Driver cannot be the same as the main driver.',
+            ]);
         }
 
         if (
             $validated['approval_status'] === 'Rejected' &&
             empty(trim($validated['approval_notes'] ?? ''))
         ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'approval_notes' =>
-                        'Approval Notes are required when the leave is rejected.',
-                ]);
-        }
-
-        if (!empty($validated['replacement_driver_id'])) {
-            $replacementDriver = Driver::find($validated['replacement_driver_id']);
-
-            if (!$replacementDriver || $replacementDriver->status !== 'Active') {
-                return back()
-                    ->withInput()
-                    ->withErrors([
-                        'replacement_driver_id' =>
-                            'Replacement Driver must be an active driver.',
-                    ]);
-            }
-
-            if (
-                $validated['approval_status'] === 'Approved' &&
-                $this->driverHasApprovedLeave(
-                    $replacementDriver->id,
-                    $validated['start_date'],
-                    $validated['end_date']
-                )
-            ) {
-                return back()
-                    ->withInput()
-                    ->withErrors([
-                        'replacement_driver_id' =>
-                            'Replacement Driver is not available during the selected leave dates.',
-                    ]);
-            }
+            throw ValidationException::withMessages([
+                'approval_notes' =>
+                    'Approval Notes are required when the leave is rejected.',
+            ]);
         }
 
         $leave = Leave::create($validated);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Audit Trail
-        |--------------------------------------------------------------------------
-        */
 
         $this->activityLogService->created(
             module: 'Leave',
@@ -245,12 +212,6 @@ class LeaveController extends Controller
     public function update(Request $request, $id)
     {
         $leave = Leave::findOrFail($id);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Capture Old Values For Audit Trail
-        |--------------------------------------------------------------------------
-        */
 
         $oldValues = $leave->getAttributes();
 
@@ -316,72 +277,22 @@ class LeaveController extends Controller
             'end_date.after_or_equal' => 'Leave end date must be today or later than the start date.',
         ]);
 
-        if (
-            !empty($validated['replacement_driver_id']) &&
-            (int) $validated['replacement_driver_id'] === (int) $validated['driver_id']
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'replacement_driver_id' =>
-                        'Replacement Driver cannot be the same as the main driver.',
-                ]);
-        }
+        $this->validateAssignmentAndReplacement(
+            $validated,
+            $leave->id
+        );
 
         if (
             $validated['approval_status'] === 'Rejected' &&
             empty(trim($validated['approval_notes'] ?? ''))
         ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'approval_notes' =>
-                        'Approval Notes are required when the leave is rejected.',
-                ]);
-        }
-
-        if (!empty($validated['replacement_driver_id'])) {
-            $replacementDriver = Driver::find(
-                $validated['replacement_driver_id']
-            );
-
-            if (
-                !$replacementDriver ||
-                $replacementDriver->status !== 'Active'
-            ) {
-                return back()
-                    ->withInput()
-                    ->withErrors([
-                        'replacement_driver_id' =>
-                            'Replacement Driver must be an active driver.',
-                    ]);
-            }
-
-            if (
-                $validated['approval_status'] === 'Approved' &&
-                $this->driverHasApprovedLeave(
-                    $replacementDriver->id,
-                    $validated['start_date'],
-                    $validated['end_date'],
-                    $leave->id
-                )
-            ) {
-                return back()
-                    ->withInput()
-                    ->withErrors([
-                        'replacement_driver_id' =>
-                            'Replacement Driver is not available during the selected leave dates.',
-                    ]);
-            }
+            throw ValidationException::withMessages([
+                'approval_notes' =>
+                    'Approval Notes are required when the leave is rejected.',
+            ]);
         }
 
         $leave->update($validated);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Audit Trail
-        |--------------------------------------------------------------------------
-        */
 
         $this->activityLogService->updated(
             module: 'Leave',
@@ -396,24 +307,101 @@ class LeaveController extends Controller
             ->with('success', 'Leave Updated Successfully!');
     }
 
+    /**
+     * Check the selected driver's assignments during the leave dates.
+     * If an assignment overlaps, a replacement driver is mandatory.
+     * The replacement driver must also be available.
+     */
+    private function validateAssignmentAndReplacement(
+        array $data,
+        ?int $ignoreLeaveId = null
+    ): void {
+        $activeAssignmentStatuses = [
+            'Planned',
+            'Assigned',
+            'In Transit',
+            'Delivered',
+            'Suspended',
+        ];
+
+        $assignmentOverlap = function ($driverId) use (
+            $data,
+            $activeAssignmentStatuses
+        ) {
+            return Assignment::query()
+                ->where('driver_id', $driverId)
+                ->where(function ($query) use ($activeAssignmentStatuses) {
+                    $query->whereNull('status')
+                        ->orWhereIn('status', $activeAssignmentStatuses);
+                })
+                ->whereNotNull('loading_date')
+                ->whereNotNull('delivery_date')
+                ->whereDate('loading_date', '<=', $data['end_date'])
+                ->whereDate('delivery_date', '>=', $data['start_date'])
+                ->exists();
+        };
+
+        $mainDriverHasAssignment = $assignmentOverlap(
+            (int) $data['driver_id']
+        );
+
+        $replacementDriverId = $data['replacement_driver_id'] ?? null;
+
+        if ($mainDriverHasAssignment && empty($replacementDriverId)) {
+            throw ValidationException::withMessages([
+                'replacement_driver_id' =>
+                    'The selected driver already has an assignment during the requested leave period. No replacement driver has been assigned. Please assign a replacement driver before proceeding.',
+            ]);
+        }
+
+        if (empty($replacementDriverId)) {
+            return;
+        }
+
+        if ((int) $replacementDriverId === (int) $data['driver_id']) {
+            throw ValidationException::withMessages([
+                'replacement_driver_id' =>
+                    'Replacement Driver cannot be the same as the main driver.',
+            ]);
+        }
+
+        $replacementDriver = Driver::where('status', 'Active')
+            ->find($replacementDriverId);
+
+        if (!$replacementDriver) {
+            throw ValidationException::withMessages([
+                'replacement_driver_id' =>
+                    'Replacement Driver must be an active driver.',
+            ]);
+        }
+
+        if ($assignmentOverlap((int) $replacementDriverId)) {
+            throw ValidationException::withMessages([
+                'replacement_driver_id' =>
+                    'Replacement Driver already has an assignment during the requested leave period. Please select another available driver.',
+            ]);
+        }
+
+        if (
+            $this->driverHasApprovedLeave(
+                (int) $replacementDriverId,
+                $data['start_date'],
+                $data['end_date'],
+                $ignoreLeaveId
+            )
+        ) {
+            throw ValidationException::withMessages([
+                'replacement_driver_id' =>
+                    'Replacement Driver is not available during the selected leave dates because they have an approved leave.',
+            ]);
+        }
+    }
     public function destroy($id)
     {
         $leave = Leave::findOrFail($id);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Capture Values Before Delete
-        |--------------------------------------------------------------------------
-        */
-
         $oldValues = $leave->getAttributes();
         $driverId = $leave->driver_id;
-
-        /*
-        |--------------------------------------------------------------------------
-        | Audit Trail
-        |--------------------------------------------------------------------------
-        */
 
         $this->activityLogService->deleted(
             module: 'Leave',
