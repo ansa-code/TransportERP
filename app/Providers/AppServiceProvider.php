@@ -2,43 +2,64 @@
 
 namespace App\Providers;
 
+use App\Models\Alert;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use App\Models\Alert;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         if (config('app.debug')) {
-    \Illuminate\Support\Facades\DB::listen(
-        function ($query) {
-            \Illuminate\Support\Facades\Log::info(
-                sprintf('[%.1f ms] %s', $query->time, $query->sql)
-            );
+            DB::listen(function ($query) {
+                Log::info(sprintf(
+                    '[%.1f ms] %s',
+                    $query->time,
+                    $query->sql
+                ));
+            });
         }
-    );
-}
+
         View::composer('*', function ($view) {
+
             $unreadAlertsCount = 0;
 
             if (Auth::check()) {
-                $unreadAlertsCount = Alert::where(
-                    'status',
-                    'unread'
-                )->count();
+
+                $user = Auth::user();
+
+                $unreadAlertsCount = Alert::query()
+                    ->where('status', 'unread')
+                    ->where(function ($query) use ($user) {
+
+                        // Alerts assigned to the logged-in user.
+                        $query->where('user_id', $user->id)
+
+                            // Existing global alerts, excluding old
+                            // global Planned Assignment Overdue alerts.
+                            ->orWhere(function ($globalQuery) {
+
+                                $globalQuery->whereNull('user_id')
+                                    ->whereNot(function ($oldQuery) {
+                                        $oldQuery->where(
+                                            'module',
+                                            'Assignments'
+                                        )->where(
+                                            'title',
+                                            'Planned Assignment Overdue'
+                                        );
+                                    });
+                            });
+                    })
+                    ->count();
             }
 
             $view->with(

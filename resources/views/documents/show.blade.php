@@ -234,6 +234,28 @@
         white-space: pre-wrap;
     }
 
+    .document-approval-notice {
+        padding: 14px 16px;
+        margin-bottom: 18px;
+        border: 1px solid #fcd34d;
+        border-radius: 10px;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .document-rejected-notice {
+        padding: 14px 16px;
+        margin-bottom: 18px;
+        border: 1px solid #fecaca;
+        border-radius: 10px;
+        background: #fef2f2;
+        color: #991b1b;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
     .document-version-table-wrapper {
         overflow-x: auto;
     }
@@ -325,12 +347,14 @@
                 ← Back
             </a>
 
-            <a
-                href="{{ route('documents.edit', $document) }}"
-                class="document-btn document-btn-edit"
-            >
-                Edit
-            </a>
+            @if($document->is_current)
+                <a
+                    href="{{ route('documents.edit', $document) }}"
+                    class="document-btn document-btn-edit"
+                >
+                    Edit
+                </a>
+            @endif
 
         </div>
 
@@ -346,7 +370,7 @@
                 </h2>
 
                 <p class="document-hero-number">
-                    DocumentNumber: {{ $document->document_number ?? '—' }}
+                    Document Number: {{ $document->document_number ?? '—' }}
                 </p>
             </div>
 
@@ -412,6 +436,18 @@
 
     </div>
 
+    @if($document->status === 'pending')
+        <div class="document-approval-notice">
+            <strong>Pending Admin Approval:</strong>
+            This document has been submitted for approval. It will become the active document only after an Admin or Super Admin approves it.
+        </div>
+    @elseif($document->status === 'rejected')
+        <div class="document-rejected-notice">
+            <strong>Document Rejected:</strong>
+            This document upload was rejected and is not the current active version.
+        </div>
+    @endif
+
     <div class="document-section">
 
         <h3 class="document-section-title">
@@ -475,7 +511,7 @@
                 </span>
 
                 <div class="document-detail-value">
-                    {{ class_basename($document->related_type) }}
+                    {{ $document->related_type ? class_basename($document->related_type) : '—' }}
                 </div>
 
             </div>
@@ -487,7 +523,7 @@
                 </span>
 
                 <div class="document-detail-value">
-                    {{ $document->related_id }}
+                    {{ $document->related_id ?? '—' }}
                 </div>
 
             </div>
@@ -519,7 +555,6 @@
         </div>
 
     </div>
-
     <div class="document-section">
 
         <h3 class="document-section-title">
@@ -561,74 +596,99 @@
         @endif
 
     </div>
-    <div class="document-section">
 
-        <h3 class="document-section-title">
-            Replace Document
-        </h3>
+    @if($document->is_current)
 
-        <form
-            action="{{ route('documents.replace', $document) }}"
-            method="POST"
-            enctype="multipart/form-data"
-        >
-            @csrf
+        <div class="document-section">
 
-            <div class="document-details-grid">
+            <h3 class="document-section-title">
+                Replace Document
+            </h3>
 
-                <div class="document-detail-item">
+            <div class="document-approval-notice">
+                <strong>Approval Required:</strong>
+                The replacement will be submitted as a new version for Admin approval. Your current approved document will remain active until the replacement is approved.
+            </div>
 
-                    <label
-                        for="file"
-                        class="document-detail-label"
-                    >
-                        New Document File
-                    </label>
+            <form
+                action="{{ route('documents.replace', $document) }}"
+                method="POST"
+                enctype="multipart/form-data"
+            >
+                @csrf
 
-                    <input
-                        type="file"
-                        id="file"
-                        name="file"
-                        class="form-control"
-                        required
-                    >
+                <div class="document-details-grid">
+
+                    <div class="document-detail-item">
+
+                        <label
+                            for="file"
+                            class="document-detail-label"
+                        >
+                            New Document File
+                        </label>
+
+                        <input
+                            type="file"
+                            id="file"
+                            name="file"
+                            class="form-control"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                            required
+                        >
+
+                    </div>
+
+                    <div class="document-detail-item">
+
+                        <label
+                            for="notes"
+                            class="document-detail-label"
+                        >
+                            Notes
+                        </label>
+
+                        <textarea
+                            id="notes"
+                            name="notes"
+                            class="form-control"
+                            rows="3"
+                        ></textarea>
+
+                    </div>
 
                 </div>
 
-                <div class="document-detail-item">
+                <div style="margin-top: 18px;">
 
-                    <label
-                        for="notes"
-                        class="document-detail-label"
+                    <button
+                        type="submit"
+                        class="document-btn document-btn-edit"
                     >
-                        Notes
-                    </label>
-
-                    <textarea
-                        id="notes"
-                        name="notes"
-                        class="form-control"
-                        rows="3"
-                    ></textarea>
+                        Submit Replacement For Approval
+                    </button>
 
                 </div>
 
-            </div>
+            </form>
 
-            <div style="margin-top: 18px;">
+        </div>
 
-                <button
-                    type="submit"
-                    class="document-btn document-btn-edit"
-                >
-                    Replace Document
-                </button>
+    @else
 
-            </div>
+        <div class="document-section">
 
-        </form>
+            <h3 class="document-section-title">
+                Replace Document
+            </h3>
 
-    </div>
+            <p class="document-notes">
+                Replacement is available only for the current approved document version.
+            </p>
+
+        </div>
+
+    @endif
 
     @if($document->notes)
 
@@ -664,6 +724,16 @@
 
                     <p class="document-file-meta">
                         Version {{ $document->parentDocument->version }}
+
+                        @if($document->parentDocument->is_current)
+                            — Current
+                        @elseif($document->parentDocument->status === 'pending')
+                            — Pending Approval
+                        @elseif($document->parentDocument->status === 'rejected')
+                            — Rejected
+                        @else
+                            — {{ ucfirst($document->parentDocument->status) }}
+                        @endif
                     </p>
 
                 </div>
@@ -688,25 +758,11 @@
 
                     <thead>
                         <tr>
-                            <th>
-                                Version
-                            </th>
-
-                            <th>
-                                File
-                            </th>
-
-                            <th>
-                                Status
-                            </th>
-
-                            <th>
-                                Created
-                            </th>
-
-                            <th>
-                                Action
-                            </th>
+                            <th>Version</th>
+                            <th>File</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
 
@@ -725,7 +781,17 @@
                                 </td>
 
                                 <td>
-                                    {{ $version->is_current ? 'Current' : 'Previous' }}
+                                    @if($version->is_current)
+                                        Current
+                                    @elseif($version->status === 'pending')
+                                        Pending Approval
+                                    @elseif($version->status === 'rejected')
+                                        Rejected
+                                    @elseif($version->status === 'archived')
+                                        Previous
+                                    @else
+                                        {{ ucfirst($version->status) }}
+                                    @endif
                                 </td>
 
                                 <td>
@@ -763,7 +829,6 @@
         @endif
 
     </div>
-
     <div class="document-section">
 
         <h3 class="document-section-title">
@@ -774,9 +839,11 @@
             Deleting this document will permanently remove the document record.
         </p>
 
-        <formaction="{{ route('documents.destroy', $document) }}"
-              method="POST"
-              onsubmit="return confirm('Are you sure you want to delete this document?');">
+        <form
+            action="{{ route('documents.destroy', $document) }}"
+            method="POST"
+            onsubmit="return confirm('Are you sure you want to delete this document?');"
+        >
 
             @csrf
             @method('DELETE')

@@ -7,12 +7,14 @@ use App\Models\Client;
 use App\Models\Vehicle;
 use App\Models\Driver;
 use App\Models\Leave;
+use App\Models\ApprovalRequest;
 use App\Services\ActivityLogService;
 use App\Services\DriverLicenseValidationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 class AssignmentController extends Controller
 {
@@ -64,7 +66,6 @@ class AssignmentController extends Controller
             $baseQuery->where('rate_basis', $rateBasis);
         }
 
-        // Load all matching records; no pagination.
         $assignments = (clone $baseQuery)->latest()->get();
 
         $plannedAssignments = (clone $baseQuery)
@@ -158,19 +159,16 @@ class AssignmentController extends Controller
             $this->assignmentValidationMessages()
         );
 
-        $validated['status'] = $validated['status'] ?? 'Planned';
+        $validated['status'] = 'Pending';
 
-        // Resolve approved leave and designated replacement driver first.
         $replacementNotice = $this->resolveApprovedLeaveReplacement($validated);
 
-        // Keep existing driver licence validation based on contract start date.
         $licenseWarning = app(DriverLicenseValidationService::class)
             ->check(
                 $validated['driver_id'],
                 $validated['start_date']
             );
 
-        // Preserve the existing Pending Leave confirmation workflow.
         $pendingLeaves = $this->checkLeaveConflicts(
             $validated,
             $request,
@@ -181,16 +179,30 @@ class AssignmentController extends Controller
             return $pendingLeaves;
         }
 
-        // Driver and vehicle conflicts use operational dates.
         $this->validateAssignmentConflicts($validated);
 
         $validated['assignment_no'] = $this->generateAssignmentNumber();
 
-        $assignment = Assignment::create($validated);
+        $assignment = DB::transaction(function () use ($validated) {
+            $assignment = Assignment::create($validated);
+
+            ApprovalRequest::create([
+                'request_type' => 'Assignment',
+                'requestable_id' => $assignment->id,
+                'requestable_type' => Assignment::class,
+                'requested_by' => auth()->id(),
+                'reason' => $validated['remarks']
+                    ?? $validated['notes']
+                    ?? 'New Assignment submitted for approval.',
+                'status' => 'Pending',
+            ]);
+
+            return $assignment;
+        });
 
         session()->forget('pending_sick_leave_confirmation');
 
-        $description = "Created assignment {$assignment->assignment_no}.";
+        $description = "Created assignment {$assignment->assignment_no} and submitted it for approval.";
 
         if ($replacementNotice !== null) {
             $description .= ' ' . $replacementNotice;
@@ -211,8 +223,8 @@ class AssignmentController extends Controller
         );
 
         $successMessage = $replacementNotice
-            ? $replacementNotice
-            : 'Assignment Added Successfully!';
+            ? $replacementNotice . ' Assignment submitted for Admin approval.'
+            : 'Assignment submitted for Admin approval successfully!';
 
         $redirect = redirect('/assignments')
             ->with('success', $successMessage);
@@ -227,8 +239,6 @@ class AssignmentController extends Controller
     /**
      * Resolve an approved leave and automatically transfer the assignment
      * to its designated replacement driver when available.
-     *
-     * Leave and replacement allocation checks use Loading Date and Delivery Date.
      */
     private function resolveApprovedLeaveReplacement(array &$data): ?string
     {
@@ -252,7 +262,6 @@ class AssignmentController extends Controller
             return null;
         }
 
-        // Every overlapping approved leave must have the same designated replacement.
         $replacementIds = $approvedLeaves
             ->pluck('replacement_driver_id')
             ->filter()
@@ -289,7 +298,6 @@ class AssignmentController extends Controller
             ]);
         }
 
-        // Check whether the replacement driver also has approved leave.
         $replacementOnLeave = Leave::query()
             ->where('driver_id', $replacementDriverId)
             ->where('approval_status', 'Approved')
@@ -304,7 +312,6 @@ class AssignmentController extends Controller
             ]);
         }
 
-        // Check replacement driver's existing assignments using operational dates.
         $replacementAssignmentConflict = Assignment::query()
             ->where('driver_id', $replacementDriverId)
             ->where(function ($query) {
@@ -330,17 +337,12 @@ class AssignmentController extends Controller
             ]);
         }
 
-        $originalDriver = Driver::find($originalDriverId);
-
-        $originalDriverName = $originalDriver?->driver_name ?? 'Selected Driver';
         $replacementDriverName = $replacementDriver->driver_name;
 
-        // Transfer the assignment to the replacement driver before saving.
         $data['driver_id'] = $replacementDriverId;
 
         return "The selected driver is on leave during this period. This assignment will be transferred to the designated replacement driver: {$replacementDriverName}.";
     }
-
     private function assignmentValidationRules(bool $isUpdate): array
     {
         return [
@@ -402,7 +404,6 @@ class AssignmentController extends Controller
             'pickup_location' => ['nullable', 'string'],
             'drop_location' => ['nullable', 'string'],
 
-            // Operational dates are mandatory for resource allocation.
             'loading_date' => ['required', 'date'],
             'delivery_date' => [
                 'required',
@@ -462,9 +463,9 @@ class AssignmentController extends Controller
             'freight_amount.regex' => 'Freight amount can have up to 8 digits before the decimal and 2 decimal places.',
         ];
     }
+
     /**
      * Validate Leave conflicts against the operational assignment period.
-     * Loading Date and Delivery Date are used instead of contract dates.
      */
     private function checkLeaveConflicts(
         array $data,
@@ -575,7 +576,6 @@ class AssignmentController extends Controller
         array $data,
         ?int $ignoreId = null
     ): void {
-        // Exact duplicate check using operational dates.
         $duplicateQuery = Assignment::query()
             ->where('client_id', $data['client_id'])
             ->where('vehicle_id', $data['vehicle_id'])
@@ -597,7 +597,6 @@ class AssignmentController extends Controller
             ]);
         }
 
-        // Active resource-reserving assignments are checked by operational dates.
         $overlapQuery = Assignment::query()
             ->where(function ($query) {
                 $query->whereNull('status')
@@ -618,7 +617,6 @@ class AssignmentController extends Controller
             $overlapQuery->where('id', '!=', $ignoreId);
         }
 
-        // Driver conflict is checked independently.
         $driverConflict = (clone $overlapQuery)
             ->where('driver_id', $data['driver_id'])
             ->exists();
@@ -629,7 +627,6 @@ class AssignmentController extends Controller
             ]);
         }
 
-        // Vehicle conflict is checked independently.
         $vehicleConflict = (clone $overlapQuery)
             ->where('vehicle_id', $data['vehicle_id'])
             ->exists();
@@ -658,7 +655,6 @@ class AssignmentController extends Controller
 
         return $prefix . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
     }
-
     public function show(string $id)
     {
         $assignment = Assignment::with(['client', 'vehicle', 'driver'])
@@ -671,11 +667,27 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail($id);
 
-        // Jira ASFE-21: Delivered and Closed assignments cannot be edited.
+        // Delivered and Closed assignments cannot be edited.
         if (in_array($assignment->status, ['Delivered', 'Closed'], true)) {
             return redirect('/assignments')->with(
                 'error',
                 'Delivered and Closed assignments cannot be edited.'
+            );
+        }
+
+        // Prevent another edit while an approval request is pending.
+        $hasPendingRequest = ApprovalRequest::where(
+            'requestable_type',
+            Assignment::class
+        )
+            ->where('requestable_id', $assignment->id)
+            ->where('status', 'Pending')
+            ->exists();
+
+        if ($hasPendingRequest) {
+            return redirect('/assignments')->with(
+                'error',
+                'This assignment already has a pending approval request. Please wait for Admin review.'
             );
         }
 
@@ -706,11 +718,27 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail($id);
 
-        // Jira ASFE-21: Also protect direct update requests.
+        // Delivered and Closed assignments cannot be updated.
         if (in_array($assignment->status, ['Delivered', 'Closed'], true)) {
             return redirect('/assignments')->with(
                 'error',
                 'Delivered and Closed assignments cannot be updated.'
+            );
+        }
+
+        // Do not allow multiple pending edit requests for one assignment.
+        $hasPendingRequest = ApprovalRequest::where(
+            'requestable_type',
+            Assignment::class
+        )
+            ->where('requestable_id', $assignment->id)
+            ->where('status', 'Pending')
+            ->exists();
+
+        if ($hasPendingRequest) {
+            return redirect('/assignments')->with(
+                'error',
+                'This assignment already has a pending approval request. Please wait for Admin review.'
             );
         }
 
@@ -719,13 +747,14 @@ class AssignmentController extends Controller
             $this->assignmentValidationMessages()
         );
 
-        // Keep existing driver licence validation based on contract start date.
+        // Preserve existing driver licence validation.
         $licenseWarning = app(DriverLicenseValidationService::class)
             ->check(
                 $validated['driver_id'],
                 $validated['start_date']
             );
 
+        // Preserve Pending Leave confirmation workflow.
         $pendingLeaves = $this->checkLeaveConflicts(
             $validated,
             $request,
@@ -736,37 +765,133 @@ class AssignmentController extends Controller
             return $pendingLeaves;
         }
 
+        // Preserve driver and vehicle conflict validation.
         $this->validateAssignmentConflicts(
             $validated,
             (int) $assignment->id
         );
 
-        $oldValues = $assignment->getAttributes();
+        /*
+         * Build only the fields that have actually changed.
+         * The original Assignment will remain unchanged until approval.
+         */
+        $allowedFields = [
+            'client_id',
+            'vehicle_id',
+            'driver_id',
+            'start_date',
+            'end_date',
+            'rate',
+            'rate_basis',
+            'fuel_rule',
+            'status',
+            'remarks',
+            'pickup_location',
+            'drop_location',
+            'loading_date',
+            'delivery_date',
+            'freight_amount',
+            'notes',
+        ];
 
-        $assignment->update($validated);
+        $changes = [];
+
+        foreach ($allowedFields as $field) {
+    if (!array_key_exists($field, $validated)) {
+        continue;
+    }
+
+    $newValue = $validated[$field];
+    $oldValue = $assignment->{$field};
+
+            if (
+                in_array($field, [
+                    'start_date',
+                    'end_date',
+                    'loading_date',
+                    'delivery_date',
+                ], true)
+            ) {
+                $oldValue = $oldValue
+                    ? \Illuminate\Support\Carbon::parse($oldValue)->format('Y-m-d')
+                    : null;
+
+                $newValue = $newValue
+                    ? \Illuminate\Support\Carbon::parse($newValue)->format('Y-m-d')
+                    : null;
+            }
+
+            if (
+                in_array($field, [
+                    'rate',
+                    'freight_amount',
+                ], true)
+            ) {
+                $oldValue = $oldValue !== null
+                    ? number_format((float) $oldValue, 2, '.', '')
+                    : null;
+
+                $newValue = $newValue !== null
+                    ? number_format((float) $newValue, 2, '.', '')
+                    : null;
+            }
+
+            if ((string) ($oldValue ?? '') !== (string) ($newValue ?? '')) {
+                $changes[$field] = $validated[$field] ?? null;
+            }
+        }
+
+        if (empty($changes)) {
+            session()->forget('pending_sick_leave_confirmation');
+
+            return redirect('/assignments')->with(
+                'info',
+                'No changes were detected in this assignment.'
+            );
+        }
+
+        // Create the approval request without modifying the original Assignment.
+        $approvalRequest = DB::transaction(function () use (
+            $assignment,
+            $changes,
+            $validated
+        ) {
+            return ApprovalRequest::create([
+                'request_type' => 'Assignment',
+                'requestable_id' => $assignment->id,
+                'requestable_type' => Assignment::class,
+                'requested_by' => auth()->id(),
+                'reason' => $validated['remarks']
+                    ?? $validated['notes']
+                    ?? 'Assignment changes submitted for approval.',
+                'changes' => $changes,
+                'status' => 'Pending',
+            ]);
+        });
 
         session()->forget('pending_sick_leave_confirmation');
 
-        $description = "Updated assignment {$assignment->assignment_no}.";
+        $description = "Submitted changes for assignment {$assignment->assignment_no} for Admin approval.";
 
         if ($pendingLeaves->isNotEmpty()) {
             $leaveTypes = $pendingLeaves->pluck('leave_type')
                 ->unique()
                 ->implode(', ');
 
-            $description .= " Admin confirmed update despite pending leave conflict(s): {$leaveTypes}.";
+            $description .= " Pending leave conflict confirmation recorded: {$leaveTypes}.";
         }
 
-        $this->activityLogService->updated(
+        $this->activityLogService->created(
             module: 'Assignments',
             subject: $assignment,
-            oldValues: $oldValues,
-            newValues: $assignment->getAttributes(),
             description: $description
         );
 
         $redirect = redirect('/assignments')
-            ->with('success', 'Assignment Updated Successfully!');
+            ->with(
+                'success',
+                'Assignment changes submitted for Admin approval successfully!'
+            );
 
         if ($licenseWarning) {
             $redirect->with('warning', $licenseWarning);
@@ -779,7 +904,6 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail($id);
 
-        // Jira ASFE-21: These statuses cannot be deleted.
         $restrictedDeleteStatuses = [
             'In Transit',
             'Delivered',
@@ -792,6 +916,22 @@ class AssignmentController extends Controller
             return redirect('/assignments')->with(
                 'error',
                 "Assignments with status {$assignment->status} cannot be deleted."
+            );
+        }
+
+        // Do not delete an assignment while an approval request is pending.
+        $hasPendingRequest = ApprovalRequest::where(
+            'requestable_type',
+            Assignment::class
+        )
+            ->where('requestable_id', $assignment->id)
+            ->where('status', 'Pending')
+            ->exists();
+
+        if ($hasPendingRequest) {
+            return redirect('/assignments')->with(
+                'error',
+                'This assignment has a pending approval request and cannot be deleted.'
             );
         }
 

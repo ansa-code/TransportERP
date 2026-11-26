@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Assignment;
+use App\Models\ApprovalRequest;
 use App\Models\Driver;
 use App\Models\Leave;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -18,6 +21,12 @@ class LeaveController extends Controller
     {
         $this->activityLogService = $activityLogService;
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Display Leave Records
+    |--------------------------------------------------------------------------
+    */
 
     public function index(Request $request)
     {
@@ -31,10 +40,18 @@ class LeaveController extends Controller
                     $q->where('leave_type', 'like', "%{$search}%")
                         ->orWhere('approval_status', 'like', "%{$search}%")
                         ->orWhereHas('driver', function ($driverQuery) use ($search) {
-                            $driverQuery->where('driver_name', 'like', "%{$search}%");
+                            $driverQuery->where(
+                                'driver_name',
+                                'like',
+                                "%{$search}%"
+                            );
                         })
                         ->orWhereHas('replacementDriver', function ($replacementQuery) use ($search) {
-                            $replacementQuery->where('driver_name', 'like', "%{$search}%");
+                            $replacementQuery->where(
+                                'driver_name',
+                                'like',
+                                "%{$search}%"
+                            );
                         });
                 });
             })
@@ -56,6 +73,12 @@ class LeaveController extends Controller
         ));
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Create Leave
+    |--------------------------------------------------------------------------
+    */
+
     public function create()
     {
         $drivers = Driver::where('status', 'Active')
@@ -64,6 +87,12 @@ class LeaveController extends Controller
 
         return view('leaves.create', compact('drivers'));
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Store Leave - Admin Approval Required
+    |--------------------------------------------------------------------------
+    */
 
     public function store(Request $request)
     {
@@ -129,9 +158,7 @@ class LeaveController extends Controller
             'end_date.after_or_equal' => 'Leave end date must be today or later than the start date.',
         ]);
 
-        $this->validateAssignmentAndReplacement(
-            $validated
-        );
+        $this->validateAssignmentAndReplacement($validated);
 
         if (
             !empty($validated['replacement_driver_id']) &&
@@ -143,29 +170,45 @@ class LeaveController extends Controller
             ]);
         }
 
-        if (
-            $validated['approval_status'] === 'Rejected' &&
-            empty(trim($validated['approval_notes'] ?? ''))
-        ) {
-            throw ValidationException::withMessages([
-                'approval_notes' =>
-                    'Approval Notes are required when the leave is rejected.',
-            ]);
-        }
+        // Requester cannot directly approve or reject a Leave.
+        $validated['approval_status'] = 'Pending';
 
-        $leave = Leave::create($validated);
+        $leave = DB::transaction(function () use ($validated) {
+
+            $leave = Leave::create($validated);
+
+            ApprovalRequest::create([
+                'request_type' => 'Leave',
+                'requestable_id' => $leave->id,
+                'requestable_type' => Leave::class,
+                'requested_by' => Auth::id(),
+                'reason' => 'New Leave request requires admin approval.',
+                'status' => 'Pending',
+            ]);
+
+            return $leave;
+        });
 
         $this->activityLogService->created(
             module: 'Leave',
             subject: $leave,
-            description: "Created leave record for driver ID {$leave->driver_id}.",
+            description: "Created leave record for driver ID {$leave->driver_id}. Awaiting admin approval.",
             newValues: $leave->toArray()
         );
 
         return redirect()
             ->route('leaves.index')
-            ->with('success', 'Leave Added Successfully!');
+            ->with(
+                'success',
+                'Leave submitted successfully and is pending admin approval.'
+            );
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Show Leave
+    |--------------------------------------------------------------------------
+    */
 
     public function show($id)
     {
@@ -176,6 +219,12 @@ class LeaveController extends Controller
 
         return view('leaves.show', compact('leave'));
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Check Existing Approved Leave
+    |--------------------------------------------------------------------------
+    */
 
     private function driverHasApprovedLeave(
         int $driverId,
@@ -195,6 +244,13 @@ class LeaveController extends Controller
             })
             ->exists();
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Edit Leave
+    |--------------------------------------------------------------------------
+    */
+
     public function edit($id)
     {
         $leave = Leave::findOrFail($id);
@@ -208,12 +264,42 @@ class LeaveController extends Controller
             'drivers'
         ));
     }
+    /*
+    |--------------------------------------------------------------------------
+    | Update Leave - Approval Required
+    |--------------------------------------------------------------------------
+    */
 
     public function update(Request $request, $id)
     {
         $leave = Leave::findOrFail($id);
 
-        $oldValues = $leave->getAttributes();
+        /*
+        |--------------------------------------------------------------------------
+        | Prevent Duplicate Pending Requests
+        |--------------------------------------------------------------------------
+        */
+
+        $pendingRequest = ApprovalRequest::where(
+            'requestable_type',
+            Leave::class
+        )
+            ->where('requestable_id', $leave->id)
+            ->where('status', 'Pending')
+            ->exists();
+
+        if ($pendingRequest) {
+            return back()->with(
+                'error',
+                'A pending approval request already exists for this leave. Please wait for admin review.'
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validate Leave Data
+        |--------------------------------------------------------------------------
+        */
 
         $validated = $request->validate([
             'driver_id' => [
@@ -277,41 +363,91 @@ class LeaveController extends Controller
             'end_date.after_or_equal' => 'Leave end date must be today or later than the start date.',
         ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | Assignment & Replacement Validation
+        |--------------------------------------------------------------------------
+        */
+
         $this->validateAssignmentAndReplacement(
             $validated,
             $leave->id
         );
 
         if (
-            $validated['approval_status'] === 'Rejected' &&
-            empty(trim($validated['approval_notes'] ?? ''))
+            !empty($validated['replacement_driver_id']) &&
+            (int) $validated['replacement_driver_id'] === (int) $validated['driver_id']
         ) {
             throw ValidationException::withMessages([
-                'approval_notes' =>
-                    'Approval Notes are required when the leave is rejected.',
+                'replacement_driver_id' =>
+                    'Replacement Driver cannot be the same as the main driver.',
             ]);
         }
 
-        $leave->update($validated);
+        /*
+        |--------------------------------------------------------------------------
+        | Prepare Changes For Approval
+        |--------------------------------------------------------------------------
+        */
+
+        // Only Admin can change the approval status.
+        unset($validated['approval_status']);
+
+        $changes = [];
+
+        foreach ($validated as $field => $value) {
+            if ($leave->getAttribute($field) != $value) {
+                $changes[$field] = $value;
+            }
+        }
+
+        if (empty($changes)) {
+            return redirect()
+                ->route('leaves.index')
+                ->with('info', 'No changes were made to this leave.');
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Create Edit Approval Request
+        |--------------------------------------------------------------------------
+        */
+
+        DB::transaction(function () use ($leave, $changes) {
+
+            ApprovalRequest::create([
+                'request_type' => 'Leave',
+                'requestable_id' => $leave->id,
+                'requestable_type' => Leave::class,
+                'requested_by' => Auth::id(),
+                'reason' => 'Changes to an existing Leave require admin approval.',
+                'changes' => $changes,
+                'status' => 'Pending',
+            ]);
+        });
 
         $this->activityLogService->updated(
             module: 'Leave',
             subject: $leave,
-            oldValues: $oldValues,
-            newValues: $leave->getAttributes(),
-            description: "Updated leave record for driver ID {$leave->driver_id}."
+            oldValues: $leave->getAttributes(),
+            newValues: $changes,
+            description: "Submitted changes for leave record of driver ID {$leave->driver_id}. Awaiting admin approval."
         );
 
         return redirect()
             ->route('leaves.index')
-            ->with('success', 'Leave Updated Successfully!');
+            ->with(
+                'success',
+                'Leave changes submitted successfully and are pending admin approval.'
+            );
     }
 
-    /**
-     * Check the selected driver's assignments during the leave dates.
-     * If an assignment overlaps, a replacement driver is mandatory.
-     * The replacement driver must also be available.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Assignment & Replacement Validation
+    |--------------------------------------------------------------------------
+    */
+
     private function validateAssignmentAndReplacement(
         array $data,
         ?int $ignoreLeaveId = null
@@ -396,6 +532,13 @@ class LeaveController extends Controller
             ]);
         }
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Delete Leave
+    |--------------------------------------------------------------------------
+    */
+
     public function destroy($id)
     {
         $leave = Leave::findOrFail($id);

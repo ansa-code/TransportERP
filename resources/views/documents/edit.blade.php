@@ -243,6 +243,35 @@
         padding-left: 18px;
     }
 
+    .approval-notice {
+        padding: 14px 16px;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #1e40af;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .approval-notice strong {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 13px;
+    }
+
+    .status-display {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 6px 12px;
+        border-radius: 20px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
     .form-footer {
         display: flex;
         justify-content: flex-end;
@@ -298,17 +327,24 @@
     <div class="document-edit-header">
         <div>
             <h1 class="document-edit-title">Edit Document</h1>
+
             <p class="document-edit-subtitle">
-                Update document details and expiry information.
+                Update document details and submit your changes for Admin approval.
             </p>
         </div>
 
         <div class="header-actions">
-            <a href="{{ route('documents.show', $document) }}" class="btn-secondary-erp">
+            <a
+                href="{{ route('documents.show', $document) }}"
+                class="btn-secondary-erp"
+            >
                 View Document
             </a>
 
-            <a href="{{ route('documents.index') }}" class="btn-secondary-erp">
+            <a
+                href="{{ route('documents.index') }}"
+                class="btn-secondary-erp"
+            >
                 ← Back
             </a>
         </div>
@@ -335,7 +371,10 @@
         @method('PUT')
 
         <div class="form-section">
-            <h2 class="section-heading">Basic Information</h2>
+
+            <h2 class="section-heading">
+                Basic Information
+            </h2>
 
             <p class="section-description">
                 Update the document type, number and validity dates.
@@ -369,6 +408,12 @@
                             </option>
                         @endforeach
                     </select>
+
+                    @error('document_type')
+                        <div class="form-hint" style="color:#dc3545;">
+                            {{ $message }}
+                        </div>
+                    @enderror
                 </div>
 
                 <div class="form-group">
@@ -376,17 +421,23 @@
                         Document Number
                     </label>
 
-                   <input
-    type="text"
-    name="document_number"
-    id="document_number"
-    class="form-control-erp"
-    value="{{ old('document_number', $document->document_number) }}"
-    maxlength="150"
-    pattern="[A-Za-z0-9/._# \-]+"
-    title="Only letters, numbers, spaces, slashes, dots, underscores, hyphens and # are allowed."
-    placeholder="Enter document number"
->
+                    <input
+                        type="text"
+                        name="document_number"
+                        id="document_number"
+                        class="form-control-erp"
+                        value="{{ old('document_number', $document->document_number) }}"
+                        maxlength="150"
+                        pattern="[A-Za-z0-9/._# \-]+"
+                        title="Only letters, numbers, spaces, slashes, dots, underscores, hyphens and # are allowed."
+                        placeholder="Enter document number"
+                    >
+
+                    @error('document_number')
+                        <div class="form-hint" style="color:#dc3545;">
+                            {{ $message }}
+                        </div>
+                    @enderror
                 </div>
 
                 <div class="form-group">
@@ -397,9 +448,16 @@
                     <input
                         type="date"
                         name="issue_date"
+                        id="issue_date"
                         class="form-control-erp"
                         value="{{ old('issue_date', optional($document->issue_date)->format('Y-m-d')) }}"
                     >
+
+                    @error('issue_date')
+                        <div class="form-hint" style="color:#dc3545;">
+                            {{ $message }}
+                        </div>
+                    @enderror
                 </div>
 
                 <div class="form-group">
@@ -410,16 +468,25 @@
                     <input
                         type="date"
                         name="expiry_date"
+                        id="expiry_date"
                         class="form-control-erp"
                         value="{{ old('expiry_date', optional($document->expiry_date)->format('Y-m-d')) }}"
                     >
+
+                    @error('expiry_date')
+                        <div class="form-hint" style="color:#dc3545;">
+                            {{ $message }}
+                        </div>
+                    @enderror
                 </div>
 
             </div>
         </div>
-
         <div class="form-section">
-            <h2 class="section-heading">Related Entity</h2>
+
+            <h2 class="section-heading">
+                Related Entity
+            </h2>
 
             <p class="section-description">
                 Select the Vehicle, Driver, Client or Vendor associated with this document.
@@ -449,33 +516,52 @@
                         required
                     >
                         <option value="">Select entity type</option>
-                        <option value="vehicle" {{ old('related_type', $currentRelatedType) === 'vehicle' ? 'selected' : '' }}>
+
+                        <option
+                            value="vehicle"
+                            {{ old('related_type', $currentRelatedType) === 'vehicle' ? 'selected' : '' }}
+                        >
                             Vehicle
                         </option>
-                        <option value="driver" {{ old('related_type', $currentRelatedType) === 'driver' ? 'selected' : '' }}>
+
+                        <option
+                            value="driver"
+                            {{ old('related_type', $currentRelatedType) === 'driver' ? 'selected' : '' }}
+                        >
                             Driver
                         </option>
-                        <option value="client" {{ old('related_type', $currentRelatedType) === 'client' ? 'selected' : '' }}>
+
+                        <option
+                            value="client"
+                            {{ old('related_type', $currentRelatedType) === 'client' ? 'selected' : '' }}
+                        >
                             Client
                         </option>
-                        <option value="vendor" {{ old('related_type', $currentRelatedType) === 'vendor' ? 'selected' : '' }}>
+
+                        <option
+                            value="vendor"
+                            {{ old('related_type', $currentRelatedType) === 'vendor' ? 'selected' : '' }}
+                        >
                             Vendor
                         </option>
                     </select>
+
+                    @error('related_type')
+                        <div class="form-hint" style="color:#dc3545;">
+                            {{ $message }}
+                        </div>
+                    @enderror
                 </div>
 
                 <div class="form-group">
 
-                    <div
-                        id="vehicle-wrapper"
-                        class="entity-select"
-                    >
+                    <div id="vehicle-wrapper" class="entity-select">
+
                         <label class="form-label">
                             Vehicle <span class="required">*</span>
                         </label>
 
                         <select
-                            name="vehicle_id"
                             id="vehicle_id"
                             class="form-select-erp"
                         >
@@ -490,18 +576,16 @@
                                 </option>
                             @endforeach
                         </select>
+
                     </div>
 
-                    <div
-                        id="driver-wrapper"
-                        class="entity-select"
-                    >
+                    <div id="driver-wrapper" class="entity-select">
+
                         <label class="form-label">
                             Driver <span class="required">*</span>
                         </label>
 
                         <select
-                            name="driver_id"
                             id="driver_id"
                             class="form-select-erp"
                         >
@@ -516,18 +600,16 @@
                                 </option>
                             @endforeach
                         </select>
+
                     </div>
 
-                    <div
-                        id="client-wrapper"
-                        class="entity-select"
-                    >
+                    <div id="client-wrapper" class="entity-select">
+
                         <label class="form-label">
                             Client <span class="required">*</span>
                         </label>
 
                         <select
-                            name="client_id"
                             id="client_id"
                             class="form-select-erp"
                         >
@@ -542,18 +624,16 @@
                                 </option>
                             @endforeach
                         </select>
+
                     </div>
 
-                    <div
-                        id="vendor-wrapper"
-                        class="entity-select"
-                    >
+                    <div id="vendor-wrapper" class="entity-select">
+
                         <label class="form-label">
                             Vendor <span class="required">*</span>
                         </label>
 
                         <select
-                            name="vendor_id"
                             id="vendor_id"
                             class="form-select-erp"
                         >
@@ -568,18 +648,34 @@
                                 </option>
                             @endforeach
                         </select>
+
                     </div>
 
                 </div>
 
+                @error('related_id')
+                    <div class="form-group full-width">
+                        <div class="form-hint" style="color:#dc3545;">
+                            {{ $message }}
+                        </div>
+                    </div>
+                @enderror
+
             </div>
         </div>
+
         <div class="form-section">
-            <h2 class="section-heading">File & Status</h2>
+
+            <h2 class="section-heading">
+                Current File & Status
+            </h2>
 
             <div class="current-file-box">
+
                 <div class="current-file-info">
-                    <div class="current-file-label">Current File</div>
+                    <div class="current-file-label">
+                        Current File
+                    </div>
 
                     <div class="current-file-name">
                         {{ $document->original_file_name ?? 'Document file' }}
@@ -588,51 +684,31 @@
 
                 @if($document->file_path)
                     <a
-                        href="{{ asset('storage/' . $document->file_path) }}"
+                        href="{{ route('documents.file', $document) }}"
                         target="_blank"
                         class="file-link"
                     >
                         View File
                     </a>
                 @endif
+
             </div>
 
             <div class="form-grid">
 
                 <div class="form-group">
                     <label class="form-label">
-                        Status <span class="required">*</span>
+                        Current Status
                     </label>
 
-                    <select
-                        name="status"
-                        class="form-select-erp"
-                        required
-                    >
-                        <option
-                            value="active"
-                            {{ old('status', $document->status) === 'active' ? 'selected' : '' }}
-                        >
-                            Active
-                        </option>
-
-                        <option
-                            value="expired"
-                            {{ old('status', $document->status) === 'expired' ? 'selected' : '' }}
-                        >
-                            Expired
-                        </option>
-
-                        <option
-                            value="archived"
-                            {{ old('status', $document->status) === 'archived' ? 'selected' : '' }}
-                        >
-                            Archived
-                        </option>
-                    </select>
+                    <div>
+                        <span class="status-display">
+                            {{ ucfirst($document->status) }}
+                        </span>
+                    </div>
 
                     <div class="form-hint">
-                        Status can be updated without replacing the current file.
+                        Document status cannot be changed directly. Changes require Admin approval.
                     </div>
                 </div>
 
@@ -654,10 +730,14 @@
                 </div>
 
             </div>
+
         </div>
 
         <div class="form-section">
-            <h2 class="section-heading">Notes</h2>
+
+            <h2 class="section-heading">
+                Notes
+            </h2>
 
             <div class="form-group">
                 <label class="form-label">
@@ -669,13 +749,39 @@
                     class="form-textarea-erp"
                     placeholder="Add any additional notes..."
                 >{{ old('notes', $document->notes) }}</textarea>
+
+                @error('notes')
+                    <div class="form-hint" style="color:#dc3545;">
+                        {{ $message }}
+                    </div>
+                @enderror
             </div>
+
+        </div>
+        <div class="form-section">
+
+            <h2 class="section-heading">
+                Approval Status
+            </h2>
+
+            <p class="section-description">
+                Your changes will be reviewed before being applied to the current document.
+            </p>
+
+            <div class="approval-notice">
+                <strong>Submit Changes For Admin Approval</strong>
+
+                Your existing approved document will remain unchanged until
+                an Admin reviews and approves these changes. If rejected,
+                the original document details will remain intact.
+            </div>
+
         </div>
 
         <div class="form-footer">
 
             <a
-                href="{{ route('documents.index') }}"
+                href="{{ route('documents.show', $document) }}"
                 class="btn-secondary-erp"
             >
                 Cancel
@@ -685,7 +791,7 @@
                 type="submit"
                 class="btn-primary-erp"
             >
-                Save Changes
+                Submit For Approval
             </button>
 
         </div>
@@ -695,55 +801,60 @@
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', function () {
 
-        const relatedType = document.getElementById('related_type');
+    const relatedType = document.getElementById('related_type');
 
-        const wrappers = {
-            vehicle: document.getElementById('vehicle-wrapper'),
-            driver: document.getElementById('driver-wrapper'),
-            client: document.getElementById('client-wrapper'),
-            vendor: document.getElementById('vendor-wrapper')
-        };
+    const wrappers = {
+        vehicle: document.getElementById('vehicle-wrapper'),
+        driver: document.getElementById('driver-wrapper'),
+        client: document.getElementById('client-wrapper'),
+        vendor: document.getElementById('vendor-wrapper')
+    };
 
-        const selects = {
-            vehicle: document.getElementById('vehicle_id'),
-            driver: document.getElementById('driver_id'),
-            client: document.getElementById('client_id'),
-            vendor: document.getElementById('vendor_id')
-        };
+    const selects = {
+        vehicle: document.getElementById('vehicle_id'),
+        driver: document.getElementById('driver_id'),
+        client: document.getElementById('client_id'),
+        vendor: document.getElementById('vendor_id')
+    };
 
-        function updateRelatedEntity() {
+    function updateRelatedEntity() {
 
-            Object.keys(wrappers).forEach(function (type) {
+        Object.keys(wrappers).forEach(function (type) {
 
+            if (wrappers[type]) {
                 wrappers[type].classList.remove('active');
-
-                if (selects[type]) {
-                    selects[type].removeAttribute('name');
-                }
-
-            });
-
-            const selectedType = relatedType.value;
-
-            if (wrappers[selectedType]) {
-                wrappers[selectedType].classList.add('active');
             }
 
-            if (selects[selectedType]) {
-                selects[selectedType].setAttribute('name', 'related_id');
+            if (selects[type]) {
+                selects[type].removeAttribute('name');
             }
+
+        });
+
+        const selectedType = relatedType.value;
+
+        if (wrappers[selectedType]) {
+            wrappers[selectedType].classList.add('active');
         }
 
-        relatedType.addEventListener('change', updateRelatedEntity);
+        if (selects[selectedType]) {
+            selects[selectedType].setAttribute('name', 'related_id');
+        }
 
-        updateRelatedEntity();
-    });
+    }
+
+    relatedType.addEventListener('change', updateRelatedEntity);
+
+    updateRelatedEntity();
+
+});
 </script>
-  
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
     const issueDate = document.querySelector('[name="issue_date"]');
     const expiryDate = document.querySelector('[name="expiry_date"]');
 
@@ -752,14 +863,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function validateDates() {
-        // Future Issue Date is allowed.
+
         if (issueDate.value) {
             expiryDate.min = issueDate.value;
         } else {
             expiryDate.removeAttribute('min');
         }
 
-        // Expiry Date must be strictly after Issue Date.
         if (
             issueDate.value &&
             expiryDate.value &&
@@ -771,12 +881,15 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             expiryDate.setCustomValidity('');
         }
+
     }
 
     issueDate.addEventListener('change', validateDates);
     expiryDate.addEventListener('change', validateDates);
 
     validateDates();
+
 });
 </script>
+
 @endsection

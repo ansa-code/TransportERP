@@ -7,6 +7,8 @@ use App\Models\DriverAdvance;
 use App\Models\User;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
+use App\Models\ApprovalRequest;
+use Illuminate\Support\Facades\DB;
 
 class DriverAdvanceController extends Controller
 {
@@ -61,101 +63,79 @@ class DriverAdvanceController extends Controller
     }
 
     public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'driver_id' => [
-                'required',
-                'exists:drivers,id',
-            ],
+{
+    $validated = $request->validate([
+        'driver_id' => [
+            'required',
+            'exists:drivers,id',
+        ],
 
-            'advance_date' => [
-                'required',
-                'date',
-            ],
+        'advance_date' => [
+            'required',
+            'date',
+        ],
 
-            'amount' => [
-    'required',
-    'numeric',
-    'gt:0',
-    'max:9999999999.99',
-    'regex:/^\d{1,10}(\.\d{1,2})?$/',
-],
-            'reason' => [
-    'required',
-    'string',
-    'max:1000',
-],
+        'amount' => [
+            'required',
+            'numeric',
+            'gt:0',
+            'max:9999999999.99',
+            'regex:/^\d{1,10}(\.\d{1,2})?$/',
+        ],
 
-            'approved_by' => [
-                'nullable',
-                'exists:users,id',
-            ],
+        'reason' => [
+            'required',
+            'string',
+            'max:1000',
+        ],
 
-            'status' => [
-                'required',
-                'in:Pending,Approved,Partially Deducted,Fully Deducted,Rejected',
-            ],
+        'remarks' => [
+            'nullable',
+            'string',
+        ],
+    ], [
+        'reason.required' => 'Advance reason is required. Please explain why the driver needs this advance.',
+        'reason.string' => 'Please enter a valid advance reason.',
+        'reason.max' => 'Advance reason cannot exceed 1000 characters.',
+    ]);
 
-            'remarks' => [
-                'nullable',
-                'string',
-            ],
-           
-            ], [
-    'reason.required' => 'Advance reason is required. Please explain why the driver needs this advance.',
-    'reason.string' => 'Please enter a valid advance reason.',
-    'reason.max' => 'Advance reason cannot exceed 1000 characters.',
-]);
+    DB::transaction(function () use ($validated, &$advance) {
 
+        // New advances must always wait for approval.
+        $validated['status'] = 'Pending';
+        $validated['approved_by'] = null;
 
-        /*
-        |--------------------------------------------------------------------------
-        | Approval Rules
-        |--------------------------------------------------------------------------
-        */
-
-        if ($validated['status'] === 'Approved' && empty($validated['approved_by'])) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'approved_by' => 'Approved By is required when the advance is Approved.',
-                ]);
-        }
-
-        if ($validated['status'] === 'Rejected') {
-            $validated['approved_by'] = null;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | New Advance Starts With Zero Deduction
-        |--------------------------------------------------------------------------
-        */
-
+        // New advance starts with zero deduction.
         $validated['deducted_amount'] = 0;
-
         $validated['remaining_amount'] = $validated['amount'];
 
-        /*
-        |--------------------------------------------------------------------------
-        | Generate Advance Number
-        |--------------------------------------------------------------------------
-        */
-
+        // Generate advance number.
         $validated['advance_no'] = $this->generateAdvanceNumber();
 
+        // Create Driver Advance.
         $advance = DriverAdvance::create($validated);
 
-        $this->activityLogService->created(
-            module: 'Driver Advances',
-            subject: $advance,
-            description: "Created driver advance {$advance->advance_no}."
-        );
+        // Create linked Approval Request.
+        ApprovalRequest::create([
+            'request_type' => 'Driver Advance',
+            'requestable_id' => $advance->id,
+            'requestable_type' => DriverAdvance::class,
+            'requested_by' => auth()->id(),
+            'reason' => $validated['reason'],
+            'status' => 'Pending',
+        ]);
+    });
 
-        return redirect()
-            ->route('driver-advances.index')
-            ->with('success', 'Driver Advance Added Successfully!');
-    }
+    $this->activityLogService->created(
+        module: 'Driver Advances',
+        subject: $advance,
+        description: "Created driver advance {$advance->advance_no} and submitted it for approval."
+    );
+
+    return redirect()
+        ->route('driver-advances.index')
+        ->with('success', 'Driver Advance submitted for approval successfully!');
+}
 
     public function show($id)
     {

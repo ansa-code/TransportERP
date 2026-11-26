@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\Alert;
+use App\Models\Assignment;
 use App\Models\Client;
 use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\Leave;
 use App\Models\Maintenance;
 use App\Models\Payroll;
+use App\Models\User;
 use App\Models\Vehicle;
 use Carbon\Carbon;
 
@@ -23,6 +25,9 @@ class AlertService
         $this->payrollPendingAlerts();
         $this->driverLeaveAlerts();
         $this->vehicleMaintenanceAlerts();
+
+        // Planned assignments whose loading date has passed.
+        $this->plannedAssignmentOverdueAlerts();
     }
 
     /*
@@ -545,7 +550,6 @@ class AlertService
             );
         }
     }
-
     /*
     |--------------------------------------------------------------------------
     | Driver Leave
@@ -678,6 +682,106 @@ class AlertService
                 type: $type,
                 alertDate: $serviceDate
             );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Planned Assignment Overdue
+    |--------------------------------------------------------------------------
+    */
+
+    private function plannedAssignmentOverdueAlerts(): void
+    {
+        $today = Carbon::today();
+
+        // Only active Admin and Super Admin users receive these alerts.
+        $recipients = User::query()
+            ->whereHas('roles', function ($query) {
+                $query->whereIn('name', [
+                    'admin',
+                    'super-admin',
+                ])->where('is_active', true);
+            })
+            ->get();
+
+        $assignments = Assignment::query()
+            ->with(['client', 'driver', 'vehicle'])
+            ->where('status', 'Planned')
+            ->whereNotNull('loading_date')
+            ->whereDate('loading_date', '<', $today)
+            ->get();
+
+        foreach ($assignments as $assignment) {
+
+            $clientName =
+                $assignment->client?->client_name
+                ?? 'Unknown Client';
+
+            $driverName =
+                $assignment->driver?->driver_name
+                ?? 'Unknown Driver';
+
+            $vehicle = $assignment->vehicle;
+
+            $vehicleName = $vehicle
+                ? (
+                    $vehicle->plate_number
+                    ?: $vehicle->vehicle_code
+                    ?: 'Unknown Vehicle'
+                )
+                : 'Unknown Vehicle';
+
+            $vehicleDetails = $vehicle
+                ? trim(
+                    $vehicleName .
+                    ' - ' .
+                    ($vehicle->brand ?? '') .
+                    ' ' .
+                    ($vehicle->model ?? '')
+                )
+                : 'Unknown Vehicle';
+
+            $scheduledDate = Carbon::parse(
+                $assignment->loading_date
+            );
+
+            $assignmentReference =
+                $assignment->assignment_no
+                ?? ('#' . $assignment->id);
+
+            $message =
+                "Assignment ID: {$assignment->id} ({$assignmentReference}) is overdue. " .
+                "The scheduled Loading Date (" .
+                $scheduledDate->format('d M Y') .
+                ") has passed, but its status has not been updated. " .
+                "Client: {$clientName}. " .
+                "Driver: {$driverName}. " .
+                "Vehicle: {$vehicleDetails}. " .
+                "Current Status: {$assignment->status}.";
+
+            foreach ($recipients as $recipient) {
+
+                $alert = Alert::firstOrNew([
+                    'user_id' => $recipient->id,
+                    'module' => 'Assignments',
+                    'record_id' => $assignment->id,
+                    'title' => 'Planned Assignment Overdue',
+                ]);
+
+                $wasExisting = $alert->exists;
+
+                $alert->message = $message;
+                $alert->type = 'warning';
+                $alert->alert_date = $scheduledDate->toDateString();
+
+                if (! $wasExisting) {
+                    $alert->status = 'unread';
+                    $alert->read_at = null;
+                }
+
+                $alert->save();
+            }
         }
     }
 

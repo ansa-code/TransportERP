@@ -7,9 +7,12 @@ use App\Models\Assignment;
 use App\Models\Client;
 use App\Models\Vehicle;
 use App\Models\Driver;
+use App\Models\ApprovalRequest;
 use App\Services\ActivityLogService;
 use App\Services\DriverLicenseValidationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
@@ -66,8 +69,7 @@ class TripController extends Controller
 
         $trips = $query
             ->latest()
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
         return view('trips.index', compact('trips', 'search', 'status'));
     }
@@ -118,7 +120,7 @@ class TripController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Store Trip
+    | Store Trip - Approval Required
     |--------------------------------------------------------------------------
     */
 
@@ -159,20 +161,36 @@ class TripController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Create Trip
+        | Create Pending Trip + Approval Request
         |--------------------------------------------------------------------------
         */
 
-        $trip = Trip::create($validated);
+        // The requester cannot directly choose or apply the Trip status.
+        $validated['status'] = 'Pending';
+
+        $trip = DB::transaction(function () use ($validated) {
+            $trip = Trip::create($validated);
+
+            ApprovalRequest::create([
+                'request_type' => 'Trip',
+                'requestable_id' => $trip->id,
+                'requestable_type' => Trip::class,
+                'requested_by' => Auth::id(),
+                'reason' => 'New Trip requires admin approval.',
+                'status' => 'Pending',
+            ]);
+
+            return $trip;
+        });
 
         $this->activityLogService->created(
             module: 'Trips',
             subject: $trip,
-            description: "Created trip {$trip->trip_no}."
+            description: "Created trip {$trip->trip_no}. Awaiting admin approval."
         );
 
         $redirect = redirect('/trips')
-            ->with('success', 'Trip Added Successfully!');
+            ->with('success', 'Trip submitted successfully and is pending admin approval.');
 
         if ($licenseWarning) {
             $redirect->with('warning', $licenseWarning);
@@ -315,7 +333,6 @@ class TripController extends Controller
             ],
         ];
     }
-
     /*
     |--------------------------------------------------------------------------
     | Validation Messages
@@ -413,6 +430,7 @@ class TripController extends Controller
                 'POD file size cannot exceed 5 MB.',
         ];
     }
+
     /*
     |--------------------------------------------------------------------------
     | Driver & Vehicle Conflict Validation
@@ -437,19 +455,6 @@ class TripController extends Controller
         |--------------------------------------------------------------------------
         | Assignment Conflict Query
         |--------------------------------------------------------------------------
-        |
-        | Assignment dates are DATE fields, not DATETIME fields.
-        | Therefore, assignment commitments are checked by date range.
-        |
-        | Reserved statuses:
-        | Planned, Active, Assigned, In Transit, Suspended.
-        |
-        | Released statuses:
-        | Delivered, Completed (legacy), Closed, Cancelled.
-        |
-        | Suspended remains reserved to preserve existing suspension
-        | and resource-allocation protection.
-        |
         */
 
         $assignmentQuery = Assignment::query()
@@ -471,15 +476,6 @@ class TripController extends Controller
                     ->orWhereDate('end_date', '>=', $tripStartDate);
             });
 
-        /*
-        |--------------------------------------------------------------------------
-        | Exclude Assignment Linked To This Trip
-        |--------------------------------------------------------------------------
-        |
-        | A trip must not conflict with the assignment selected for itself.
-        |
-        */
-
         if (!empty($data['assignment_id'])) {
             $assignmentQuery->where(
                 'id',
@@ -492,24 +488,6 @@ class TripController extends Controller
         |--------------------------------------------------------------------------
         | Existing Trip Conflict Query
         |--------------------------------------------------------------------------
-        |
-        | Planned, Assigned, In Transit and Delivered Trips are checked.
-        |
-        | Delivered Trips are included because Jira explicitly requires
-        | blocking if the driver or vehicle remains committed during
-        | an overlapping time period.
-        |
-        | Closed and Cancelled Trips are excluded.
-        |
-        | Half-open interval:
-        |
-        | Existing trip_start < New trip_end
-        | AND
-        | Existing trip_end > New trip_start
-        |
-        | This allows an exact handover when one trip ends at the same
-        | time another trip starts.
-        |
         */
 
         $existingTripQuery = Trip::query()
@@ -528,12 +506,6 @@ class TripController extends Controller
                 $query->whereNull('trip_end')
                     ->orWhere('trip_end', '>', $tripStart);
             });
-
-        /*
-        |--------------------------------------------------------------------------
-        | Ignore Current Trip During Edit
-        |--------------------------------------------------------------------------
-        */
 
         if ($ignoreTripId !== null) {
             $existingTripQuery->where(
@@ -664,95 +636,147 @@ class TripController extends Controller
             'drivers'
         ));
     }
-
     /*
     |--------------------------------------------------------------------------
-    | Update Trip
+    | Update Trip - Approval Required For Existing Trips
     |--------------------------------------------------------------------------
     */
 
-    public function update(Request $request, string $id)
-    {
-        $trip = Trip::findOrFail($id);
+     public function update(Request $request, string $id)
+{
+    $trip = Trip::findOrFail($id);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Closed Trip Protection
-        |--------------------------------------------------------------------------
-        */
+    /*
+    |--------------------------------------------------------------------------
+    | Closed Trip Protection
+    |--------------------------------------------------------------------------
+    */
 
-        if (
-            $trip->status === 'Closed' &&
-            !$request->boolean('reopen')
-        ) {
-            return back()->with(
-                'error',
-                'Closed trips cannot be edited without reopen permission.'
-            );
-        }
-
-        $validated = $request->validate(
-            $this->tripValidationRules(),
-            $this->tripValidationMessages()
+    if (
+        $trip->status === 'Closed' &&
+        !$request->boolean('reopen')
+    ) {
+        return back()->with(
+            'error',
+            'Closed trips cannot be edited without reopen permission.'
         );
-
-        // Check the selected driver's licence against the trip start date.
-        $licenseWarning = app(DriverLicenseValidationService::class)
-            ->check(
-                $validated['driver_id'],
-                Carbon::parse($validated['trip_start'])->toDateString()
-            );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Driver & Vehicle Conflict Validation
-        |--------------------------------------------------------------------------
-        */
-
-        $this->validateTripResourceConflicts(
-            $validated,
-            (int) $trip->id
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | POD Upload
-        |--------------------------------------------------------------------------
-        */
-
-        if ($request->hasFile('pod_file')) {
-            $validated['pod_file'] = $request->file('pod_file')
-                ->store('trips/pod', 'public');
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Update Trip
-        |--------------------------------------------------------------------------
-        */
-
-        $oldValues = $trip->getAttributes();
-
-        $trip->update($validated);
-
-        $this->activityLogService->updated(
-            module: 'Trips',
-            subject: $trip,
-            oldValues: $oldValues,
-            newValues: $trip->getAttributes(),
-            description: "Updated trip {$trip->trip_no}."
-        );
-
-        $redirect = redirect('/trips')
-            ->with('success', 'Trip Updated Successfully!');
-
-        if ($licenseWarning) {
-            $redirect->with('warning', $licenseWarning);
-        }
-
-        return $redirect;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Prevent Duplicate Pending Edit Requests
+    |--------------------------------------------------------------------------
+    */
+
+    $pendingRequest = ApprovalRequest::where(
+        'requestable_type',
+        Trip::class
+    )
+        ->where('requestable_id', $trip->id)
+        ->where('status', 'Pending')
+        ->exists();
+
+    if ($pendingRequest) {
+        return back()->with(
+            'error',
+            'A pending approval request already exists for this trip. Please wait for admin review.'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validate Trip Data
+    |--------------------------------------------------------------------------
+    */
+
+    $validated = $request->validate(
+        $this->tripValidationRules(),
+        $this->tripValidationMessages()
+    );
+
+    // Check the selected driver's licence against the trip start date.
+    $licenseWarning = app(DriverLicenseValidationService::class)
+        ->check(
+            $validated['driver_id'],
+            Carbon::parse($validated['trip_start'])->toDateString()
+        );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Driver & Vehicle Conflict Validation
+    |--------------------------------------------------------------------------
+    */
+
+    $this->validateTripResourceConflicts(
+        $validated,
+        (int) $trip->id
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Prepare Changes For Approval
+    |--------------------------------------------------------------------------
+    */
+
+    // Status is included in changes and will only update after admin approval.
+    if ($request->hasFile('pod_file')) {
+        $validated['pod_file'] = $request->file('pod_file')
+            ->store('trips/pod', 'public');
+    } else {
+        unset($validated['pod_file']);
+    }
+
+    $changes = [];
+
+    foreach ($validated as $field => $value) {
+        if ($trip->getAttribute($field) != $value) {
+            $changes[$field] = $value;
+        }
+    }
+
+    if (empty($changes)) {
+        return redirect('/trips')
+            ->with('info', 'No changes were made to this trip.');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Create Edit Approval Request
+    |--------------------------------------------------------------------------
+    */
+
+    DB::transaction(function () use ($trip, $changes) {
+        ApprovalRequest::create([
+            'request_type' => 'Trip',
+            'requestable_id' => $trip->id,
+            'requestable_type' => Trip::class,
+            'requested_by' => Auth::id(),
+            'reason' => 'Changes to an existing Trip require admin approval.',
+            'changes' => $changes,
+            'status' => 'Pending',
+        ]);
+    });
+
+    $this->activityLogService->updated(
+        module: 'Trips',
+        subject: $trip,
+        oldValues: $trip->getAttributes(),
+        newValues: $changes,
+        description: "Submitted changes for trip {$trip->trip_no}. Awaiting admin approval."
+    );
+
+    $redirect = redirect('/trips')
+        ->with(
+            'success',
+            'Trip changes submitted successfully and are pending admin approval.'
+        );
+
+    if ($licenseWarning) {
+        $redirect->with('warning', $licenseWarning);
+    }
+
+    return $redirect;
+}
     /*
     |--------------------------------------------------------------------------
     | Delete Trip

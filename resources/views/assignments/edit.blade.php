@@ -126,6 +126,22 @@
         padding-left: 20px;
     }
 
+    .approval-notice {
+        margin-bottom: 20px;
+        padding: 14px 16px;
+        border: 1px solid #b6d4fe;
+        border-radius: 8px;
+        background: #e7f1ff;
+        color: #084298;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .approval-notice strong {
+        display: block;
+        margin-bottom: 4px;
+    }
+
     .form-actions {
         display: flex;
         justify-content: flex-end;
@@ -297,6 +313,14 @@
         </div>
     @endif
 
+    {{-- APPROVAL NOTICE --}}
+    <div class="approval-notice">
+        <strong>Admin Approval Required</strong>
+        Your assignment changes, including status changes, will be
+        submitted for Admin/Super Admin approval. The existing assignment
+        will remain unchanged until the request is approved.
+    </div>
+
     {{-- FORM --}}
     <div class="assignment-form-card">
         <div class="assignment-form-body">
@@ -395,7 +419,6 @@
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
                     </div>
-
                     {{-- Start Date --}}
                     <div class="form-group">
                         <label for="start_date" class="form-label">
@@ -533,49 +556,54 @@
                             @endforeach
                         </select>
 
+                        <div class="form-help">
+                            Status changes will also require Admin approval.
+                        </div>
+
                         @error('status')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
                     </div>
-                   
-                    {{-- Loading Date --}}
-<div class="form-group">
-    <label for="loading_date" class="form-label">
-        Loading Date <span class="required-mark">*</span>
-    </label>
-    <input
-        type="date"
-        name="loading_date"
-        id="loading_date"
-        class="form-control"
-        value="{{ old('loading_date', $assignment->loading_date ? \Illuminate\Support\Carbon::parse($assignment->loading_date)->format('Y-m-d') : '') }}"
-        required
-    >
-    @error('loading_date')
-        <div class="validation-error">{{ $message }}</div>
-    @enderror
-</div>
 
-{{-- Delivery Date --}}
-<div class="form-group">
-    <label for="delivery_date" class="form-label">
-        Delivery Date <span class="required-mark">*</span>
-    </label>
-    <input
-        type="date"
-        name="delivery_date"
-        id="delivery_date"
-        class="form-control"
-        value="{{ old('delivery_date', $assignment->delivery_date ? \Illuminate\Support\Carbon::parse($assignment->delivery_date)->format('Y-m-d') : '') }}"
-        required
-    >
-    <div class="form-help">
-        Delivery can be on the loading date or a later date.
-    </div>
-    @error('delivery_date')
-        <div class="validation-error">{{ $message }}</div>
-    @enderror
-</div>
+                    {{-- Loading Date --}}
+                    <div class="form-group">
+                        <label for="loading_date" class="form-label">
+                            Loading Date <span class="required-mark">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            name="loading_date"
+                            id="loading_date"
+                            class="form-control"
+                            value="{{ old('loading_date', $assignment->loading_date ? \Illuminate\Support\Carbon::parse($assignment->loading_date)->format('Y-m-d') : '') }}"
+                            required
+                        >
+                        @error('loading_date')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    {{-- Delivery Date --}}
+                    <div class="form-group">
+                        <label for="delivery_date" class="form-label">
+                            Delivery Date <span class="required-mark">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            name="delivery_date"
+                            id="delivery_date"
+                            class="form-control"
+                            value="{{ old('delivery_date', $assignment->delivery_date ? \Illuminate\Support\Carbon::parse($assignment->delivery_date)->format('Y-m-d') : '') }}"
+                            required
+                        >
+                        <div class="form-help">
+                            Delivery can be on the loading date or a later date.
+                        </div>
+                        @error('delivery_date')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     {{-- Notes --}}
                     <div class="form-group full-width">
                         <label for="notes" class="form-label">Notes</label>
@@ -598,7 +626,7 @@
                     </a>
 
                     <button type="submit" class="update-btn">
-                        Update Assignment
+                        Submit For Approval
                     </button>
                 </div>
 
@@ -606,7 +634,6 @@
 
         </div>
     </div>
-
     {{-- PENDING LEAVE CONFIRMATION MODAL --}}
     @if(session('pending_sick_leave_warning'))
         <div
@@ -624,8 +651,8 @@
 
                 <p>
                     This driver has a Pending Leave request
-that overlaps with the assignment's operational period
-(Loading Date to Delivery Date).
+                    that overlaps with the assignment's operational period
+                    (Loading Date to Delivery Date).
                 </p>
 
                 <p>
@@ -644,7 +671,7 @@ that overlaps with the assignment's operational period
                 </ul>
 
                 <p>
-                    Do you want to proceed with updating this assignment
+                    Do you want to submit this assignment change for approval
                     despite the pending leave request?
                 </p>
 
@@ -692,7 +719,7 @@ that overlaps with the assignment's operational period
                 return;
             }
 
-            // No: close the warning without updating the assignment.
+            // No: close the warning without submitting the approval request.
             cancelButton.addEventListener('click', function () {
                 modal.remove();
                 confirmationInput.value = '0';

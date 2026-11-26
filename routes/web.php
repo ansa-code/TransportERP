@@ -27,6 +27,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ErrorLogController;
+use App\Http\Controllers\ApprovalRequestController;
 
 /*
 |--------------------------------------------------------------------------
@@ -78,9 +79,13 @@ Route::resource('drivers', DriverController::class);
 
 Route::resource('clients', ClientController::class);
 
-Route::resource('assignments', AssignmentController::class);
+Route::middleware(['auth'])->group(function () {
+    Route::resource('assignments', AssignmentController::class);
+});
 
-Route::resource('trips', TripController::class);
+Route::middleware(['auth'])->group(function () {
+    Route::resource('trips', TripController::class);
+});
 
 Route::resource('maintenances', MaintenanceController::class);
 
@@ -134,7 +139,9 @@ Route::get(
 
 Route::resource('traffic-fines', TrafficFineController::class);
 
-Route::resource('driver-advances', DriverAdvanceController::class);
+Route::middleware(['auth'])->group(function () {
+    Route::resource('driver-advances', DriverAdvanceController::class);
+});
 
 Route::get(
     'payments/{payment}/attachment',
@@ -161,14 +168,18 @@ Route::get('/reports/data', [ReportController::class, 'data'])
 |--------------------------------------------------------------------------
 */
 
-Route::get('/alerts', [AlertController::class, 'index'])
-    ->name('alerts.index');
+Route::middleware('auth')->group(function () {
 
-Route::patch('/alerts/{alert}/read', [AlertController::class, 'markAsRead'])
-    ->name('alerts.read');
+    Route::get('/alerts', [AlertController::class, 'index'])
+        ->name('alerts.index');
 
-Route::patch('/alerts/read-all', [AlertController::class, 'markAllAsRead'])
-    ->name('alerts.read-all');
+    Route::patch('/alerts/{alert}/read', [AlertController::class, 'markAsRead'])
+        ->name('alerts.read');
+
+    Route::patch('/alerts/read-all', [AlertController::class, 'markAllAsRead'])
+        ->name('alerts.read-all');
+
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -185,24 +196,27 @@ Route::patch(
 
 Route::resource('users', UserController::class);
 
-/*
+   /*
 |--------------------------------------------------------------------------
 | Documents
 |--------------------------------------------------------------------------
 */
 
-Route::get(
-    'documents/{document}/file',
-    [DocumentController::class, 'file']
-)->name('documents.file');
+Route::middleware(['auth'])->group(function () {
 
-Route::resource('documents', DocumentController::class);
+    Route::get(
+        'documents/{document}/file',
+        [DocumentController::class, 'file']
+    )->name('documents.file');
 
-Route::post(
-    'documents/{document}/replace',
-    [DocumentController::class, 'replace']
-)->name('documents.replace');
+    Route::resource('documents', DocumentController::class);
 
+    Route::post(
+        'documents/{document}/replace',
+        [DocumentController::class, 'replace']
+    )->name('documents.replace');
+
+});
 /*
 |--------------------------------------------------------------------------
 | Activity Logs
@@ -232,6 +246,29 @@ Route::patch('error-logs/{id}/resolve', [ErrorLogController::class, 'resolve'])
 
 Route::patch('error-logs/{id}/reopen', [ErrorLogController::class, 'reopen'])
     ->name('error-logs.reopen');
+
+
+/*
+|--------------------------------------------------------------------------
+| Approval Requests
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth'])->group(function () {
+
+    Route::get('/approval-requests', [ApprovalRequestController::class, 'index'])
+        ->name('approval-requests.index');
+
+    Route::get('/approval-requests/{approvalRequest}', [ApprovalRequestController::class, 'show'])
+        ->name('approval-requests.show');
+
+    Route::patch('/approval-requests/{approvalRequest}/approve', [ApprovalRequestController::class, 'approve'])
+        ->name('approval-requests.approve');
+
+    Route::patch('/approval-requests/{approvalRequest}/reject', [ApprovalRequestController::class, 'reject'])
+        ->name('approval-requests.reject');
+
+});
 
 /*
 |--------------------------------------------------------------------------

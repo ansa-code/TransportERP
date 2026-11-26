@@ -210,7 +210,7 @@
         </div>
 
         <div class="page-subtitle">
-            Create a new driver advance record and set its approval status.
+            Create a new driver advance record and submit it for approval.
         </div>
 
     </div>
@@ -330,88 +330,15 @@
 
                 </div>
 
+                <div class="form-group full-width">
+    <label class="form-label">Approval Status</label>
 
-                <div class="form-group">
-
-                    <label class="form-label">
-                        Status <span class="required">*</span>
-                    </label>
-
-                    <select
-                        name="status"
-                        id="status"
-                        class="form-control"
-                        required
-                    >
-
-                        <option
-                            value="Pending"
-                            {{ old('status', 'Pending') === 'Pending' ? 'selected' : '' }}
-                        >
-                            Pending
-                        </option>
-
-                        <option
-                            value="Approved"
-                            {{ old('status') === 'Approved' ? 'selected' : '' }}
-                        >
-                            Approved
-                        </option>
-
-                        <option
-                            value="Rejected"
-                            {{ old('status') === 'Rejected' ? 'selected' : '' }}
-                        >
-                            Rejected
-                        </option>
-
-                    </select>
-
-                    @error('status')
-                        <div class="error-text">{{ $message }}</div>
-                    @enderror
-
-                </div>
-
-
-                <div class="form-group">
-
-                    <label class="form-label">
-                        Approved By
-                    </label>
-
-                    <select
-                        name="approved_by"
-                        id="approved_by"
-                        class="form-control"
-                    >
-
-                        <option value="">
-                            Select Approver
-                        </option>
-
-                        @foreach($users as $user)
-
-                            <option
-                                value="{{ $user->id }}"
-                                {{ old('approved_by') == $user->id ? 'selected' : '' }}
-                            >
-                                {{ $user->name }}
-                            </option>
-
-                        @endforeach
-
-                    </select>
-
-                    <div class="help-text">
-                        Required when Status is Approved.
-                    </div>
-
-                    @error('approved_by')
-                        <div class="error-text">{{ $message }}</div>
-                    @enderror
-
-                </div>
+    <div class="status-info">
+        <strong>Pending Approval</strong><br>
+        This advance will be submitted to Admin / Super Admin
+        for approval. It cannot be approved directly during creation.
+    </div>
+</div>
 
 
                 <div class="form-group">

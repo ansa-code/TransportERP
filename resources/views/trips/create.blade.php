@@ -402,37 +402,22 @@
 
                     </div>
 
+                    {{-- STATUS IS SET BY THE SYSTEM --}}
+
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">Status *</label>
+                        <label class="trip-form-label">Status</label>
 
-                        <select name="status" class="trip-form-select" required>
+                        <input type="hidden" name="status" value="Planned">
 
-                            <option value="Planned" {{ old('status', 'Planned') === 'Planned' ? 'selected' : '' }}>
-                                Planned
-                            </option>
+                        <div class="trip-form-input"
+                             style="background:#fff7ed; color:#9a3412; border-color:#fed7aa; font-weight:700;">
+                            Pending Admin Approval
+                        </div>
 
-                            <option value="Assigned" {{ old('status') === 'Assigned' ? 'selected' : '' }}>
-                                Assigned
-                            </option>
-
-                            <option value="In Transit" {{ old('status') === 'In Transit' ? 'selected' : '' }}>
-                                In Transit
-                            </option>
-
-                            <option value="Delivered" {{ old('status') === 'Delivered' ? 'selected' : '' }}>
-                                Delivered
-                            </option>
-
-                            <option value="Closed" {{ old('status') === 'Closed' ? 'selected' : '' }}>
-                                Closed
-                            </option>
-
-                            <option value="Cancelled" {{ old('status') === 'Cancelled' ? 'selected' : '' }}>
-                                Cancelled
-                            </option>
-
-                        </select>
+                        <div class="trip-form-help">
+                            Trip status will be set to Planned after admin approval.
+                        </div>
 
                     </div>
 
@@ -619,7 +604,6 @@
     </div>
 
 </div>
-
 {{-- ASSIGNMENT AUTO-FILL AND CALENDAR --}}
 
 <script>

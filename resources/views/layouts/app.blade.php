@@ -866,7 +866,12 @@
                     </a>
 
                 </li>
-
+<li class="{{ request()->routeIs('approval-requests.*') ? 'active' : '' }}">
+    <a href="{{ route('approval-requests.index') }}">
+        <span class="menu-icon">✅</span>
+        <span>Approval Requests</span>
+    </a>
+</li>
 
                 <!-- Settings -->
 
@@ -886,7 +891,7 @@
 
         </div>
 
-
+ 
         <!-- =====================================================
              BILINGUAL
         ====================================================== -->
@@ -1032,6 +1037,10 @@
                 @elseif(request()->is('settings*'))
 
                     Settings
+                
+                @elseif(request()->is('approval-requests*'))
+                 
+                   Approval Requests
 
                 @else
 
@@ -1052,7 +1061,7 @@
                     <span>🔔</span>
 
                     <span class="alert-link-count">
-                        {{ $alertCount ?? 0 }}
+                    {{ $unreadAlertsCount ?? 0 }}
                     </span>
 
                     <span>Alerts</span>

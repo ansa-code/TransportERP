@@ -170,6 +170,18 @@
         font-size: 12px;
     }
 
+    .approval-pending {
+        display: inline-flex;
+        align-items: center;
+        margin-top: 12px;
+        padding: 7px 12px;
+        border-radius: 6px;
+        background: #fff7ed;
+        color: #c2410c;
+        font-size: 12px;
+        font-weight: 750;
+    }
+
     .form-actions {
         display: flex;
         justify-content: flex-end;
@@ -257,7 +269,7 @@
             <h1 class="page-title">Edit Leave</h1>
 
             <p class="page-subtitle">
-                Update driver leave details and approval information
+                Update driver leave details and submit changes for approval.
             </p>
         </div>
 
@@ -288,6 +300,14 @@
             @csrf
             @method('PUT')
 
+            {{-- Keep the existing status for controller validation.
+                 The requester cannot change this status. --}}
+            <input
+                type="hidden"
+                name="approval_status"
+                value="{{ $leave->approval_status }}"
+            >
+
             <div class="form-grid">
 
                 <div class="form-group">
@@ -302,13 +322,11 @@
                         class="form-select"
                         required
                     >
-
                         <option value="">
                             Select Active Driver
                         </option>
 
                         @foreach($drivers as $driver)
-
                             <option
                                 value="{{ $driver->id }}"
                                 {{ old('driver_id', $leave->driver_id) == $driver->id ? 'selected' : '' }}
@@ -318,15 +336,12 @@
                                     — {{ $driver->driver_code }}
                                 @endif
                             </option>
-
                         @endforeach
 
                     </select>
 
                     @error('driver_id')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
@@ -343,52 +358,31 @@
                         class="form-select"
                         required
                     >
+                        <option value="">Select Leave Type</option>
 
-                        <option value="">
-                            Select Leave Type
-                        </option>
-
-                        <option
-                            value="Annual"
-                            {{ old('leave_type', $leave->leave_type) === 'Annual' ? 'selected' : '' }}
-                        >
+                        <option value="Annual" {{ old('leave_type', $leave->leave_type) === 'Annual' ? 'selected' : '' }}>
                             Annual
                         </option>
 
-                        <option
-                            value="Sick"
-                            {{ old('leave_type', $leave->leave_type) === 'Sick' ? 'selected' : '' }}
-                        >
+                        <option value="Sick" {{ old('leave_type', $leave->leave_type) === 'Sick' ? 'selected' : '' }}>
                             Sick
                         </option>
 
-                        <option
-                            value="Emergency"
-                            {{ old('leave_type', $leave->leave_type) === 'Emergency' ? 'selected' : '' }}
-                        >
+                        <option value="Emergency" {{ old('leave_type', $leave->leave_type) === 'Emergency' ? 'selected' : '' }}>
                             Emergency
                         </option>
 
-                        <option
-                            value="Unpaid"
-                            {{ old('leave_type', $leave->leave_type) === 'Unpaid' ? 'selected' : '' }}
-                        >
+                        <option value="Unpaid" {{ old('leave_type', $leave->leave_type) === 'Unpaid' ? 'selected' : '' }}>
                             Unpaid
                         </option>
 
-                        <option
-                            value="Other"
-                            {{ old('leave_type', $leave->leave_type) === 'Other' ? 'selected' : '' }}
-                        >
+                        <option value="Other" {{ old('leave_type', $leave->leave_type) === 'Other' ? 'selected' : '' }}>
                             Other
                         </option>
-
                     </select>
 
                     @error('leave_type')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
@@ -409,9 +403,7 @@
                     >
 
                     @error('start_date')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
@@ -436,63 +428,35 @@
                     </div>
 
                     @error('end_date')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
 
                 <div class="form-group">
 
-                    <label class="form-label" for="approval_status">
-                        Approval Status <span class="required">*</span>
+                    <label class="form-label" for="approval_status_display">
+                        Current Approval Status
                     </label>
 
-                    <select
-                        name="approval_status"
-                        id="approval_status"
-                        class="form-select"
-                        required
+                    <input
+                        type="text"
+                        id="approval_status_display"
+                        class="form-control readonly-control"
+                        value="{{ $leave->approval_status }}"
+                        readonly
                     >
 
-                        <option
-                            value="Pending"
-                            {{ old('approval_status', $leave->approval_status) === 'Pending' ? 'selected' : '' }}
-                        >
-                            Pending
-                        </option>
-
-                        <option
-                            value="Approved"
-                            {{ old('approval_status', $leave->approval_status) === 'Approved' ? 'selected' : '' }}
-                        >
-                            Approved
-                        </option>
-
-                        <option
-                            value="Rejected"
-                            {{ old('approval_status', $leave->approval_status) === 'Rejected' ? 'selected' : '' }}
-                        >
-                            Rejected
-                        </option>
-
-                        <option
-                            value="Cancelled"
-                            {{ old('approval_status', $leave->approval_status) === 'Cancelled' ? 'selected' : '' }}
-                        >
-                            Cancelled
-                        </option>
-
-                    </select>
+                    <div class="form-help">
+                        Only Admin can approve, reject, or change this status.
+                    </div>
 
                     @error('approval_status')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
+
                 <div class="form-group">
 
                     <label class="form-label" for="replacement_driver_id">
@@ -504,13 +468,11 @@
                         id="replacement_driver_id"
                         class="form-select"
                     >
-
                         <option value="">
                             No Replacement Driver
                         </option>
 
                         @foreach($drivers as $driver)
-
                             <option
                                 value="{{ $driver->id }}"
                                 {{ old('replacement_driver_id', $leave->replacement_driver_id) == $driver->id ? 'selected' : '' }}
@@ -520,7 +482,6 @@
                                     — {{ $driver->driver_code }}
                                 @endif
                             </option>
-
                         @endforeach
 
                     </select>
@@ -530,9 +491,7 @@
                     </div>
 
                     @error('replacement_driver_id')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
@@ -540,30 +499,27 @@
                 <div class="form-group full-width">
 
                     <label class="form-label" for="approval_notes">
-                        Approval Notes
+                        Additional Notes
                     </label>
 
                     <textarea
                         name="approval_notes"
                         id="approval_notes"
                         class="form-textarea"
-                        placeholder="Enter approval notes..."
+                        placeholder="Enter additional information about these changes..."
                     >{{ old('approval_notes', $leave->approval_notes) }}</textarea>
 
-                    <div class="form-help" id="approval-notes-help">
-                        Approval notes are required when the leave is rejected.
+                    <div class="form-help">
+                        Optional notes for the Admin reviewing this change request.
                     </div>
 
                     @error('approval_notes')
-                        <div class="error-text">
-                            {{ $message }}
-                        </div>
+                        <div class="error-text">{{ $message }}</div>
                     @enderror
 
                 </div>
 
             </div>
-
             <div class="approval-box">
 
                 <h3 class="approval-box-title">
@@ -571,10 +527,14 @@
                 </h3>
 
                 <p class="approval-box-text">
-                    Update the approval status. Rejected leaves must include approval notes.
+                    Your changes will be submitted to Admin for approval.
+                    The existing Leave record will remain unchanged until
+                    the Admin approves the request.
                 </p>
 
-                <div id="approval-status-message"></div>
+                <div class="approval-pending">
+                    Changes Require Admin Approval
+                </div>
 
             </div>
 
@@ -591,7 +551,7 @@
                     type="submit"
                     class="save-btn"
                 >
-                    Update Leave
+                    Submit For Approval
                 </button>
 
             </div>
@@ -604,63 +564,6 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-
-        const approvalStatus =
-            document.getElementById('approval_status');
-
-        const approvalNotes =
-            document.getElementById('approval_notes');
-
-        const approvalNotesHelp =
-            document.getElementById('approval-notes-help');
-
-        const statusMessage =
-            document.getElementById('approval-status-message');
-
-        function updateApprovalFields() {
-
-            if (!approvalStatus || !approvalNotes) {
-                return;
-            }
-
-            const status = approvalStatus.value;
-
-            if (status === 'Rejected') {
-
-                approvalNotes.required = true;
-
-                approvalNotesHelp.textContent =
-                    'Approval Notes are required for rejected leave.';
-
-                if (statusMessage) {
-                    statusMessage.innerHTML =
-                        '<div style="color:#b91c1c;font-size:12px;font-weight:700;">' +
-                        'Rejected leave requires approval notes.' +
-                        '</div>';
-                }
-
-            } else {
-
-                approvalNotes.required = false;
-
-                approvalNotesHelp.textContent =
-                    'Approval notes are optional unless the leave is rejected.';
-
-                if (statusMessage) {
-                    statusMessage.innerHTML = '';
-                }
-            }
-        }
-
-        if (approvalStatus) {
-
-            approvalStatus.addEventListener(
-                'change',
-                updateApprovalFields
-            );
-
-            updateApprovalFields();
-        }
 
         const startDate =
             document.getElementById('start_date');
@@ -696,6 +599,7 @@
             updateEndDateMinimum();
         }
 
+        // Prevent selecting the same driver as replacement.
         const driverSelect =
             document.getElementById('driver_id');
 

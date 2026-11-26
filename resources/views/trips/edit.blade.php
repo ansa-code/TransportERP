@@ -189,6 +189,17 @@
     font-size: 12px;
 }
 
+.trip-approval-box {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 20px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
 /* Flatpickr calendar styling */
 
 .flatpickr-calendar {
@@ -316,6 +327,11 @@
         </div>
 
     @endif
+
+    <div class="trip-approval-box">
+        Changes submitted for this Trip will require Admin approval.
+        The existing approved Trip details will remain unchanged until approval.
+    </div>
 
     <div class="trip-form-card">
 
@@ -528,7 +544,6 @@
                         @enderror
 
                     </div>
-
                     {{-- Status --}}
 
                     <div class="trip-form-group">
@@ -543,25 +558,39 @@
                             required
                         >
 
-                            @foreach([
-                                'Planned',
-                                'Assigned',
-                                'In Transit',
-                                'Delivered',
-                                'Closed',
-                                'Cancelled'
-                            ] as $tripStatus)
+                            @if($trip->status === 'Pending')
 
-                                <option
-                                    value="{{ $tripStatus }}"
-                                    {{ old('status', $trip->status) === $tripStatus ? 'selected' : '' }}
-                                >
-                                    {{ $tripStatus }}
+                                <option value="Pending" selected disabled>
+                                    Pending Admin Approval
                                 </option>
 
-                            @endforeach
+                            @else
+
+                                @foreach([
+                                    'Planned',
+                                    'Assigned',
+                                    'In Transit',
+                                    'Delivered',
+                                    'Closed',
+                                    'Cancelled'
+                                ] as $tripStatus)
+
+                                    <option
+                                        value="{{ $tripStatus }}"
+                                        {{ old('status', $trip->status) === $tripStatus ? 'selected' : '' }}
+                                    >
+                                        {{ $tripStatus }}
+                                    </option>
+
+                                @endforeach
+
+                            @endif
 
                         </select>
+
+                        <div class="trip-form-help">
+                            Any status change will be subject to Admin approval.
+                        </div>
 
                     </div>
 
@@ -663,6 +692,7 @@
                 </div>
 
             </div>
+
             {{-- BILLING --}}
 
             <div class="trip-form-section">
@@ -775,7 +805,6 @@
                 </div>
 
             </div>
-
             {{-- REOPEN CLOSED TRIP --}}
 
             @if($trip->status === 'Closed')
@@ -832,7 +861,7 @@
                     type="submit"
                     class="trip-save-btn"
                 >
-                    Update Trip
+                    Submit For Approval
                 </button>
 
             </div>

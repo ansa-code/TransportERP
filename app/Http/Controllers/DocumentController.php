@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApprovalRequest;
 use App\Models\Client;
 use App\Models\Document;
 use App\Models\Driver;
@@ -9,6 +10,7 @@ use App\Models\Vehicle;
 use App\Models\Vendor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -223,10 +225,6 @@ class DocumentController extends Controller
                 'mimes:pdf,jpg,jpeg,png,webp,doc,docx',
                 'max:10240',
             ],
-            'status' => [
-                'required',
-                'in:active,expired,archived',
-            ],
             'notes' => [
                 'nullable',
                 'string',
@@ -258,25 +256,50 @@ class DocumentController extends Controller
         $file = $request->file('file');
         $filePath = $file->store('documents', 'public');
 
-        Document::create([
-            'document_type' => $validated['document_type'],
-            'document_number' => $validated['document_number'] ?? null,
-            'issue_date' => $validated['issue_date'] ?? null,
-            'expiry_date' => $validated['expiry_date'] ?? null,
-            'related_type' => $modelClass,
-            'related_id' => $validated['related_id'],
-            'file_path' => $filePath,
-            'original_file_name' => $file->getClientOriginalName(),
-            'file_mime_type' => $file->getClientMimeType(),
-            'status' => $validated['status'],
-            'version' => 1,
-            'is_current' => true,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        try {
+            DB::transaction(function () use (
+                $validated,
+                $file,
+                $filePath
+            ) {
+                $document = Document::create([
+                    'document_type' => $validated['document_type'],
+                    'document_number' => $validated['document_number'] ?? null,
+                    'issue_date' => $validated['issue_date'] ?? null,
+                    'expiry_date' => $validated['expiry_date'] ?? null,
+                    'related_type' => $this->resolveRelatedModel(
+                        $validated['related_type']
+                    ),
+                    'related_id' => $validated['related_id'],
+                    'file_path' => $filePath,
+                    'original_file_name' => $file->getClientOriginalName(),
+                    'file_mime_type' => $file->getClientMimeType(),
+                    'status' => 'pending',
+                    'version' => 1,
+                    'is_current' => false,
+                    'notes' => $validated['notes'] ?? null,
+                ]);
+
+                ApprovalRequest::create([
+                    'request_type' => 'Document',
+                    'requestable_type' => Document::class,
+                    'requestable_id' => $document->id,
+                    'requested_by' => Auth::id(),
+                    'reason' => 'New document upload requires admin approval.',
+                    'status' => 'Pending',
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($filePath);
+            throw $exception;
+        }
 
         return redirect()
             ->route('documents.index')
-            ->with('success', 'Document uploaded successfully.');
+            ->with(
+                'success',
+                'Document uploaded successfully and submitted for Admin Approval.'
+            );
     }
 
     public function show(Document $document): View
@@ -357,10 +380,6 @@ class DocumentController extends Controller
                 'date',
                 'after:issue_date',
             ],
-            'status' => [
-                'required',
-                'in:active,expired,archived',
-            ],
             'notes' => [
                 'nullable',
                 'string',
@@ -379,6 +398,24 @@ class DocumentController extends Controller
                 'Expiry Date must be later than Issue Date.',
         ]);
 
+        abort_unless($document->is_current, 422, 'Only the current document can be edited.');
+
+        $pendingRequestExists = ApprovalRequest::where(
+            'requestable_type',
+            Document::class
+        )
+            ->where('requestable_id', $document->id)
+            ->where('status', 'Pending')
+            ->exists();
+
+        if ($pendingRequestExists) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'approval' => 'A pending approval request already exists for this document.',
+                ]);
+        }
+
         $modelClass = $this->resolveRelatedModel(
             $validated['related_type']
         );
@@ -389,22 +426,59 @@ class DocumentController extends Controller
             'Selected related record does not exist.'
         );
 
-        $document->update([
+        $newValues = [
             'document_type' => $validated['document_type'],
             'document_number' => $validated['document_number'] ?? null,
             'issue_date' => $validated['issue_date'] ?? null,
             'expiry_date' => $validated['expiry_date'] ?? null,
             'related_type' => $modelClass,
-            'related_id' => $validated['related_id'],
-            'status' => $validated['status'],
+            'related_id' => (int) $validated['related_id'],
             'notes' => $validated['notes'] ?? null,
+        ];
+
+        $changes = [];
+
+        foreach ($newValues as $field => $value) {
+            $oldValue = $document->{$field};
+
+            if ($field === 'issue_date' || $field === 'expiry_date') {
+                $oldValue = $oldValue
+                    ? \Carbon\Carbon::parse($oldValue)->format('Y-m-d')
+                    : null;
+            }
+
+            if ($field === 'related_id') {
+                $oldValue = (int) $oldValue;
+            }
+
+            if ($oldValue != $value) {
+                $changes[$field] = $value;
+            }
+        }
+
+        if (empty($changes)) {
+            return redirect()
+                ->route('documents.show', $document)
+                ->with('info', 'No changes were made to the document.');
+        }
+
+        ApprovalRequest::create([
+            'request_type' => 'Document',
+            'requestable_type' => Document::class,
+            'requestable_id' => $document->id,
+            'requested_by' => Auth::id(),
+            'reason' => 'Document details update requires admin approval.',
+            'changes' => $changes,
+            'status' => 'Pending',
         ]);
 
         return redirect()
-            ->route('documents.index')
-            ->with('success', 'Document updated successfully.');
+            ->route('documents.show', $document)
+            ->with(
+                'success',
+                'Document changes submitted for Admin Approval. The current document remains unchanged until approval.'
+            );
     }
-
     public function replace(
         Request $request,
         Document $document
@@ -432,10 +506,6 @@ class DocumentController extends Controller
                 'date',
                 'after:issue_date',
             ],
-            'status' => [
-                'required',
-                'in:active,expired,archived',
-            ],
             'notes' => [
                 'nullable',
                 'string',
@@ -454,49 +524,94 @@ class DocumentController extends Controller
                 'Expiry Date must be later than Issue Date.',
         ]);
 
+        abort_unless(
+            $document->is_current,
+            422,
+            'Only the current document can be replaced.'
+        );
+
+        $rootDocumentId = $document->parent_document_id ?: $document->id;
+
+        $pendingReplacementExists = Document::where(
+            'parent_document_id',
+            $rootDocumentId
+        )
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($pendingReplacementExists) {
+            return back()->withErrors([
+                'file' => 'A replacement for this document is already waiting for Admin Approval.',
+            ]);
+        }
+
         $file = $request->file('file');
         $filePath = $file->store('documents', 'public');
 
-        DB::transaction(function () use (
-            $document,
-            $validated,
-            $file,
-            $filePath
-        ) {
-            $document->update([
-                'is_current' => false,
-                'status' => 'archived',
-            ]);
+        try {
+            DB::transaction(function () use (
+                $document,
+                $validated,
+                $file,
+                $filePath,
+                $rootDocumentId
+            ) {
+                $latestVersion = Document::where(function ($query) use (
+                    $rootDocumentId
+                ) {
+                    $query->where('id', $rootDocumentId)
+                        ->orWhere('parent_document_id', $rootDocumentId);
+                })->max('version');
 
-            $newVersion = ((int) $document->version) + 1;
+                $newVersion = ((int) $latestVersion) + 1;
 
-            Document::create([
-                'document_type' => $document->document_type,
-                'document_number' => $validated['document_number']
-                    ?? $document->document_number,
-                'issue_date' => $validated['issue_date']
-                    ?? $document->issue_date,
-                'expiry_date' => $validated['expiry_date']
-                    ?? $document->expiry_date,
-                'related_type' => $document->related_type,
-                'related_id' => $document->related_id,
-                'file_path' => $filePath,
-                'original_file_name' => $file->getClientOriginalName(),
-                'file_mime_type' => $file->getClientMimeType(),
-                'status' => $validated['status'],
-                'parent_document_id' => $document->parent_document_id
-                    ?: $document->id,
-                'version' => $newVersion,
-                'is_current' => true,
-                'notes' => $validated['notes'] ?? $document->notes,
-            ]);
-        });
+                $newDocument = Document::create([
+                    'document_type' => $document->document_type,
+
+                    'document_number' => $validated['document_number']
+                        ?? $document->document_number,
+
+                    'issue_date' => $validated['issue_date']
+                        ?? $document->issue_date,
+
+                    'expiry_date' => $validated['expiry_date']
+                        ?? $document->expiry_date,
+
+                    'related_type' => $document->related_type,
+                    'related_id' => $document->related_id,
+
+                    'file_path' => $filePath,
+                    'original_file_name' => $file->getClientOriginalName(),
+                    'file_mime_type' => $file->getClientMimeType(),
+
+                    'status' => 'pending',
+                    'parent_document_id' => $rootDocumentId,
+                    'version' => $newVersion,
+                    'is_current' => false,
+
+                    'notes' => $validated['notes']
+                        ?? $document->notes,
+                ]);
+
+                ApprovalRequest::create([
+                    'request_type' => 'Document',
+                    'requestable_type' => Document::class,
+                    'requestable_id' => $newDocument->id,
+                    'requested_by' => Auth::id(),
+                    'reason' => 'Document replacement requires admin approval.',
+                    'status' => 'Pending',
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($filePath);
+            throw $exception;
+        }
 
         return redirect()
-            ->route('documents.index')
+            ->route('documents.show', $document)
             ->with(
                 'success',
-                'Document replaced successfully. Version history has been preserved.'
+                'Replacement uploaded and submitted for Admin Approval. The existing approved version remains current until approval.'
             );
     }
 

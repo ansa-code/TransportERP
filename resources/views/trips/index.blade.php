@@ -896,15 +896,7 @@
         </table>
 
     </div>
-    {{-- =========================
-         PAGINATION
-    ========================== --}}
-
-    @if(method_exists($trips, 'links'))
-        <div class="trip-pagination">
-            {{ $trips->links() }}
-        </div>
-    @endif
+   
 
 </div>
 <script>

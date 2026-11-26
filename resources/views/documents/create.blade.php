@@ -180,6 +180,22 @@
         display: flex;
     }
 
+    .approval-notice {
+        padding: 14px 16px;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #1e40af;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .approval-notice strong {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 13px;
+    }
+
     .form-footer {
         display: flex;
         justify-content: flex-end;
@@ -218,11 +234,7 @@
 
     .submit-btn {
         border: 1px solid #193b8f;
-        background: linear-gradient(
-            135deg,
-            #101d42,
-            #193b8f
-        );
+        background: linear-gradient(135deg, #101d42, #193b8f);
         color: #fff;
     }
 
@@ -231,7 +243,6 @@
     }
 
     @media (max-width: 700px) {
-
         .document-form-header {
             flex-direction: column;
         }
@@ -259,17 +270,10 @@
     }
 </style>
 
-
 <div class="document-form-page">
 
-    <!-- =========================================================
-         HEADER
-    ========================================================== -->
-
     <div class="document-form-header">
-
         <div>
-
             <h1 class="document-form-title">
                 Upload Document
             </h1>
@@ -277,52 +281,26 @@
             <p class="document-form-subtitle">
                 Add a document and link it to a vehicle, driver, client or vendor.
             </p>
-
         </div>
 
-
-        <a
-            href="{{ route('documents.index') }}"
-            class="back-btn"
-        >
+        <a href="{{ route('documents.index') }}" class="back-btn">
             ← Back to Documents
         </a>
-
     </div>
 
-
-    <!-- =========================================================
-         VALIDATION ERRORS
-    ========================================================== -->
-
     @if ($errors->any())
-
         <div class="validation-box">
-
             <div class="validation-box-title">
                 Please fix the following errors:
             </div>
 
             <ul>
-
                 @foreach ($errors->all() as $error)
-
-                    <li>
-                        {{ $error }}
-                    </li>
-
+                    <li>{{ $error }}</li>
                 @endforeach
-
             </ul>
-
         </div>
-
     @endif
-
-
-    <!-- =========================================================
-         FORM
-    ========================================================== -->
 
     <div class="document-form-card">
 
@@ -331,13 +309,9 @@
             method="POST"
             enctype="multipart/form-data"
         >
-
             @csrf
 
-
-            <!-- =================================================
-                 BASIC INFORMATION
-            ================================================== -->
+            <input type="hidden" name="status" value="pending">
 
             <div class="form-section">
 
@@ -349,18 +323,10 @@
                     Enter the main details of the document.
                 </p>
 
-
                 <div class="form-grid">
 
-
-                    <!-- DOCUMENT TYPE -->
-
                     <div class="form-group">
-
-                        <label
-                            for="document_type"
-                            class="form-label"
-                        >
+                        <label for="document_type" class="form-label">
                             Document Type
                             <span class="required">*</span>
                         </label>
@@ -371,104 +337,54 @@
                             class="form-select"
                             required
                         >
+                            <option value="">Select Document Type</option>
 
-                            <option value="">
-                                Select Document Type
-                            </option>
-
-                            <option
-                                value="Visa"
-                                {{ old('document_type') === 'Visa' ? 'selected' : '' }}
-                            >
-                                Visa
-                            </option>
-
-                            <option
-                                value="License"
-                                {{ old('document_type') === 'License' ? 'selected' : '' }}
-                            >
-                                License
-                            </option>
-
-                            <option
-                                value="Registration"
-                                {{ old('document_type') === 'Registration' ? 'selected' : '' }}
-                            >
-                                Registration
-                            </option>
-
-                            <option
-                                value="Insurance"
-                                {{ old('document_type') === 'Insurance' ? 'selected' : '' }}
-                            >
-                                Insurance
-                            </option>
-
-                            <option
-                                value="Contract"
-                                {{ old('document_type') === 'Contract' ? 'selected' : '' }}
-                            >
-                                Contract
-                            </option>
-
-                            <option
-                                value="Other"
-                                {{ old('document_type') === 'Other' ? 'selected' : '' }}
-                            >
-                                Other
-                            </option>
-
+                            @foreach([
+                                'Visa',
+                                'License',
+                                'Registration',
+                                'Insurance',
+                                'Contract',
+                                'Other'
+                            ] as $type)
+                                <option
+                                    value="{{ $type }}"
+                                    {{ old('document_type') === $type ? 'selected' : '' }}
+                                >
+                                    {{ $type }}
+                                </option>
+                            @endforeach
                         </select>
 
                         @error('document_type')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
-
                     </div>
 
-
-                    <!-- DOCUMENT NUMBER -->
-
                     <div class="form-group">
-
-                        <label
-                            for="document_number"
-                            class="form-label"
-                        >
+                        <label for="document_number" class="form-label">
                             Document Number
                         </label>
 
-                       <input
-    type="text"
-    name="document_number"
-    id="document_number"
-    class="form-input"
-    value="{{ old('document_number') }}"
-    maxlength="150"
-    pattern="[A-Za-z0-9/._# \-]+"
-    title="Only letters, numbers, spaces, slashes, dots, underscores, hyphens and # are allowed."
-    placeholder="e.g. INS-2026-001"
->
+                        <input
+                            type="text"
+                            name="document_number"
+                            id="document_number"
+                            class="form-input"
+                            value="{{ old('document_number') }}"
+                            maxlength="150"
+                            pattern="[A-Za-z0-9/._# \-]+"
+                            title="Only letters, numbers, spaces, slashes, dots, underscores, hyphens and # are allowed."
+                            placeholder="e.g. INS-2026-001"
+                        >
 
                         @error('document_number')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
-
                     </div>
 
-
-                    <!-- ISSUE DATE -->
-
                     <div class="form-group">
-
-                        <label
-                            for="issue_date"
-                            class="form-label"
-                        >
+                        <label for="issue_date" class="form-label">
                             Issue Date
                         </label>
 
@@ -481,22 +397,12 @@
                         >
 
                         @error('issue_date')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
-
                     </div>
 
-
-                    <!-- EXPIRY DATE -->
-
                     <div class="form-group">
-
-                        <label
-                            for="expiry_date"
-                            class="form-label"
-                        >
+                        <label for="expiry_date" class="form-label">
                             Expiry Date
                         </label>
 
@@ -513,23 +419,12 @@
                         </span>
 
                         @error('expiry_date')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
-
                     </div>
 
-
                 </div>
-
             </div>
-
-
-            <!-- =================================================
-                 RELATED ENTITY
-            ================================================== -->
-
             <div class="form-section">
 
                 <h2 class="form-section-title">
@@ -540,18 +435,10 @@
                     Select the record this document belongs to.
                 </p>
 
-
                 <div class="form-grid">
 
-
-                    <!-- RELATED TYPE -->
-
                     <div class="form-group">
-
-                        <label
-                            for="related_type"
-                            class="form-label"
-                        >
+                        <label for="related_type" class="form-label">
                             Related Type
                             <span class="required">*</span>
                         </label>
@@ -562,10 +449,7 @@
                             class="form-select"
                             required
                         >
-
-                            <option value="">
-                                Select Related Type
-                            </option>
+                            <option value="">Select Related Type</option>
 
                             <option
                                 value="vehicle"
@@ -594,35 +478,16 @@
                             >
                                 Vendor
                             </option>
-
                         </select>
 
                         @error('related_type')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
-
                     </div>
 
+                    <div class="form-group related-select-wrapper" id="vehicle-wrapper">
 
-                    <!-- =================================================
-                         IMPORTANT:
-                         ALL OPTIONS USE THE SAME name="related_id"
-                    ================================================== -->
-
-
-                    <!-- VEHICLE -->
-
-                    <div
-                        class="form-group related-select-wrapper"
-                        id="vehicle-wrapper"
-                    >
-
-                        <label
-                            for="vehicle_related_id"
-                            class="form-label"
-                        >
+                        <label for="vehicle_related_id" class="form-label">
                             Vehicle
                             <span class="required">*</span>
                         </label>
@@ -633,38 +498,23 @@
                             data-type="vehicle"
                             disabled
                         >
-
-                            <option value="">
-                                Select Vehicle
-                            </option>
+                            <option value="">Select Vehicle</option>
 
                             @foreach($vehicles as $vehicle)
-
                                 <option
                                     value="{{ $vehicle->id }}"
                                     {{ old('related_type') === 'vehicle' && old('related_id') == $vehicle->id ? 'selected' : '' }}
                                 >
                                     {{ $vehicle->plate_number ?? $vehicle->vehicle_code ?? 'Vehicle #'.$vehicle->id }}
                                 </option>
-
                             @endforeach
-
                         </select>
 
                     </div>
 
+                    <div class="form-group related-select-wrapper" id="driver-wrapper">
 
-                    <!-- DRIVER -->
-
-                    <div
-                        class="form-group related-select-wrapper"
-                        id="driver-wrapper"
-                    >
-
-                        <label
-                            for="driver_related_id"
-                            class="form-label"
-                        >
+                        <label for="driver_related_id" class="form-label">
                             Driver
                             <span class="required">*</span>
                         </label>
@@ -675,38 +525,23 @@
                             data-type="driver"
                             disabled
                         >
-
-                            <option value="">
-                                Select Driver
-                            </option>
+                            <option value="">Select Driver</option>
 
                             @foreach($drivers as $driver)
-
                                 <option
                                     value="{{ $driver->id }}"
                                     {{ old('related_type') === 'driver' && old('related_id') == $driver->id ? 'selected' : '' }}
                                 >
                                     {{ $driver->driver_name ?? 'Driver #'.$driver->id }}
                                 </option>
-
                             @endforeach
-
                         </select>
 
                     </div>
 
+                    <div class="form-group related-select-wrapper" id="client-wrapper">
 
-                    <!-- CLIENT -->
-
-                    <div
-                        class="form-group related-select-wrapper"
-                        id="client-wrapper"
-                    >
-
-                        <label
-                            for="client_related_id"
-                            class="form-label"
-                        >
+                        <label for="client_related_id" class="form-label">
                             Client
                             <span class="required">*</span>
                         </label>
@@ -717,26 +552,46 @@
                             data-type="client"
                             disabled
                         >
-
-                            <option value="">
-                                Select Client
-                            </option>
+                            <option value="">Select Client</option>
 
                             @foreach($clients as $client)
-
                                 <option
                                     value="{{ $client->id }}"
                                     {{ old('related_type') === 'client' && old('related_id') == $client->id ? 'selected' : '' }}
                                 >
                                     {{ $client->client_name ?? $client->company_name ?? 'Client #'.$client->id }}
                                 </option>
-
                             @endforeach
-
                         </select>
 
                     </div>
-<!-- REAL SUBMITTED RELATED ID -->
+
+                    <div class="form-group related-select-wrapper" id="vendor-wrapper">
+
+                        <label for="vendor_related_id" class="form-label">
+                            Vendor
+                            <span class="required">*</span>
+                        </label>
+
+                        <select
+                            id="vendor_related_id"
+                            class="form-select related-record-select"
+                            data-type="vendor"
+                            disabled
+                        >
+                            <option value="">Select Vendor</option>
+
+                            @foreach($vendors as $vendor)
+                                <option
+                                    value="{{ $vendor->id }}"
+                                    {{ old('related_type') === 'vendor' && old('related_id') == $vendor->id ? 'selected' : '' }}
+                                >
+                                    {{ $vendor->vendor_name ?? 'Vendor #'.$vendor->id }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                    </div>
 
                     <input
                         type="hidden"
@@ -747,44 +602,28 @@
 
                     @error('related_id')
                         <div class="form-group full-width">
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         </div>
                     @enderror
 
-
                 </div>
-
             </div>
-
-
-                    <!-- =================================================
-                 FILE & STATUS
-            ================================================== -->
 
             <div class="form-section">
 
                 <h2 class="form-section-title">
-                    File & Status
+                    Document File
                 </h2>
 
                 <p class="form-section-subtitle">
-                    Upload the document file and set its current status.
+                    Upload the document file for Admin review.
                 </p>
-
 
                 <div class="form-grid">
 
+                    <div class="form-group full-width">
 
-                    <!-- FILE -->
-
-                    <div class="form-group">
-
-                        <label
-                            for="file"
-                            class="form-label"
-                        >
+                        <label for="file" class="form-label">
                             Document File
                             <span class="required">*</span>
                         </label>
@@ -803,73 +642,14 @@
                         </span>
 
                         @error('file')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
 
                     </div>
-
-
-                    <!-- STATUS -->
-
-                    <div class="form-group">
-
-                        <label
-                            for="status"
-                            class="form-label"
-                        >
-                            Status
-                            <span class="required">*</span>
-                        </label>
-
-                        <select
-                            name="status"
-                            id="status"
-                            class="form-select"
-                            required
-                        >
-
-                            <option
-                                value="active"
-                                {{ old('status', 'active') === 'active' ? 'selected' : '' }}
-                            >
-                                Active
-                            </option>
-
-                            <option
-                                value="expired"
-                                {{ old('status') === 'expired' ? 'selected' : '' }}
-                            >
-                                Expired
-                            </option>
-
-                            <option
-                                value="archived"
-                                {{ old('status') === 'archived' ? 'selected' : '' }}
-                            >
-                                Archived
-                            </option>
-
-                        </select>
-
-                        @error('status')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
-                        @enderror
-
-                    </div>
-
-
-                    <!-- NOTES -->
 
                     <div class="form-group full-width">
 
-                        <label
-                            for="notes"
-                            class="form-label"
-                        >
+                        <label for="notes" class="form-label">
                             Notes
                         </label>
 
@@ -881,22 +661,32 @@
                         >{{ old('notes') }}</textarea>
 
                         @error('notes')
-                            <span class="field-error">
-                                {{ $message }}
-                            </span>
+                            <span class="field-error">{{ $message }}</span>
                         @enderror
 
                     </div>
 
-
                 </div>
 
             </div>
+            <div class="form-section">
 
+                <h2 class="form-section-title">
+                    Approval Status
+                </h2>
 
-            <!-- =================================================
-                 FOOTER ACTIONS
-            ================================================== -->
+                <p class="form-section-subtitle">
+                    Your uploaded document will be reviewed by an Admin.
+                </p>
+
+                <div class="approval-notice">
+                    <strong>Pending Admin Approval</strong>
+
+                    After submission, this document will be sent to the Admin
+                    for review. It will become active/current only after approval.
+                </div>
+
+            </div>
 
             <div class="form-footer">
 
@@ -907,26 +697,17 @@
                     Cancel
                 </a>
 
-                <button
-                    type="submit"
-                    class="submit-btn"
-                >
-                    Upload Document
+                <button type="submit" class="submit-btn">
+                    Submit For Approval
                 </button>
 
             </div>
-
 
         </form>
 
     </div>
 
 </div>
-
-
-<!-- =========================================================
-     RELATED ENTITY JAVASCRIPT
-========================================================== -->
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -948,7 +729,6 @@ document.addEventListener('DOMContentLoaded', function () {
         vendor: document.getElementById('vendor_related_id')
     };
 
-
     function resetSelectors() {
 
         Object.keys(selects).forEach(function (type) {
@@ -960,7 +740,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             select.disabled = true;
-
             select.value = '';
 
             if (wrappers[type]) {
@@ -971,7 +750,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-
     function showSelectedType() {
 
         const selectedType = relatedType.value;
@@ -979,32 +757,20 @@ document.addEventListener('DOMContentLoaded', function () {
         resetSelectors();
 
         if (!selectedType) {
-
             relatedId.value = '';
-
             return;
         }
-
 
         const wrapper = wrappers[selectedType];
         const select = selects[selectedType];
 
         if (!wrapper || !select) {
-
             relatedId.value = '';
-
             return;
         }
 
-
         wrapper.classList.add('active');
-
         select.disabled = false;
-
-
-        /*
-         * Restore old related_id after Laravel validation failure.
-         */
 
         const oldRelatedId = relatedId.value;
 
@@ -1021,10 +787,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         }
 
-
         relatedId.value = select.value || '';
     }
-
 
     Object.keys(selects).forEach(function (type) {
 
@@ -1034,28 +798,13 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-
         select.addEventListener('change', function () {
-
-            /*
-             * This is the important fix:
-             * selected entity ID is copied into the
-             * real form field named "related_id".
-             */
-
             relatedId.value = this.value || '';
-
         });
 
     });
 
-
     relatedType.addEventListener('change', function () {
-
-        /*
-         * Changing Vehicle -> Driver etc.
-         * clears the old entity ID.
-         */
 
         relatedId.value = '';
 
@@ -1063,18 +812,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     });
 
-
-    /*
-     * Initialize the correct dropdown when the page loads.
-     * This also restores old() values after validation errors.
-     */
-
     showSelectedType();
-
-
-    /*
-     * Final safety check before form submission.
-     */
 
     const form = relatedType.closest('form');
 
@@ -1083,14 +821,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const selectedType = relatedType.value;
 
         if (!selectedType) {
-
             event.preventDefault();
-
             relatedType.focus();
-
             return;
         }
-
 
         const selectedDropdown = selects[selectedType];
 
@@ -1105,15 +839,16 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-
         relatedId.value = selectedDropdown.value;
 
     });
 
 });
 </script>
-  <script>
+
+<script>
 document.addEventListener('DOMContentLoaded', function () {
+
     const issueDate = document.getElementById('issue_date');
     const expiryDate = document.getElementById('expiry_date');
 
@@ -1122,14 +857,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function validateDates() {
-        // Future Issue Date is allowed.
+
         if (issueDate.value) {
             expiryDate.min = issueDate.value;
         } else {
             expiryDate.removeAttribute('min');
         }
 
-        // Expiry Date must be strictly after Issue Date.
         if (
             issueDate.value &&
             expiryDate.value &&
@@ -1141,12 +875,15 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             expiryDate.setCustomValidity('');
         }
+
     }
 
     issueDate.addEventListener('change', validateDates);
     expiryDate.addEventListener('change', validateDates);
 
     validateDates();
+
 });
 </script>
+
 @endsection
