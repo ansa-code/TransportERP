@@ -693,7 +693,7 @@ class AlertService
 
     private function plannedAssignmentOverdueAlerts(): void
     {
-        $today = Carbon::today();
+        $now = Carbon::now();
 
         // Only active Admin and Super Admin users receive these alerts.
         $recipients = User::query()
@@ -709,7 +709,7 @@ class AlertService
             ->with(['client', 'driver', 'vehicle'])
             ->where('status', 'Planned')
             ->whereNotNull('loading_date')
-            ->whereDate('loading_date', '<', $today)
+            ->where('loading_date', '<', $now)
             ->get();
 
         foreach ($assignments as $assignment) {

@@ -740,7 +740,9 @@
                                         </td>
 
                                         <td>
-                                            {{ $assignment->loading_date ?? '-' }}
+                                            {{ $assignment->loading_date
+    ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A')
+    : '-' }}
                                         </td>
 
                                         <td>

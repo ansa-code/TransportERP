@@ -349,7 +349,6 @@
         </a>
     </div>
 
-   
     {{-- FILTERS --}}
     <form
         action="{{ route('assignments.index') }}"
@@ -450,6 +449,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-planned">
@@ -510,6 +515,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-assigned">
@@ -548,7 +559,6 @@
                 </div>
             @endforelse
         </div>
-
         {{-- IN TRANSIT --}}
         <div class="assignment-lane">
             <div class="assignment-lane-header">
@@ -570,6 +580,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-in-transit">
@@ -592,6 +608,7 @@
                 </div>
             @endforelse
         </div>
+
         {{-- DELIVERED --}}
         <div class="assignment-lane">
             <div class="assignment-lane-header">
@@ -613,6 +630,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-delivered">
@@ -649,6 +672,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-closed">
@@ -685,6 +714,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-cancelled">
@@ -729,6 +764,12 @@
                         Truck: {{ $assignment->vehicle?->plate_number ?? '-' }}
                         <br>
                         Driver: {{ $assignment->driver?->driver_name ?? '-' }}
+                        <br>
+                        Loading Date:
+                        {{ $assignment->loading_date ? \Carbon\Carbon::parse($assignment->loading_date)->format('d-m-Y h:i A') : '-' }}
+                        <br>
+                        Delivery Date:
+                        {{ $assignment->delivery_date ? \Carbon\Carbon::parse($assignment->delivery_date)->format('d-m-Y h:i A') : '-' }}
                     </p>
 
                     <span class="assignment-status status-suspended">

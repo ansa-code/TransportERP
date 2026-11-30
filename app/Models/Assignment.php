@@ -47,6 +47,10 @@ class Assignment extends Model
         'remarks',
     ];
 
+    protected $casts = [
+        'loading_date' => 'datetime',
+        'delivery_date' => 'datetime',
+    ];
 
     /*
     |--------------------------------------------------------------------------
@@ -59,7 +63,6 @@ class Assignment extends Model
         return $this->belongsTo(Client::class);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Vehicle
@@ -71,7 +74,6 @@ class Assignment extends Model
         return $this->belongsTo(Vehicle::class);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Driver
@@ -82,7 +84,6 @@ class Assignment extends Model
     {
         return $this->belongsTo(Driver::class);
     }
-
 
     /*
     |--------------------------------------------------------------------------

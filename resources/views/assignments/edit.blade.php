@@ -2,6 +2,8 @@
 
 @section('content')
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
 <style>
     .assignment-edit-page {
         max-width: 900px;
@@ -183,6 +185,34 @@
     }
 
     .update-btn:hover {
+        background: #0b5ed7;
+    }
+
+    /* Assignment Date & Time Picker */
+    .assignment-datetime:not(.flatpickr-input) {
+        padding-right: 38px !important;
+    }
+
+    .flatpickr-calendar {
+        border-radius: 12px;
+        box-shadow: 0 8px 25px rgba(15,23,42,.15);
+    }
+
+    .flatpickr-done-btn {
+        display: block;
+        width: calc(100% - 16px);
+        margin: 8px;
+        padding: 9px;
+        border: none;
+        border-radius: 6px;
+        background: #0d6efd;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .flatpickr-done-btn:hover {
         background: #0b5ed7;
     }
 
@@ -419,6 +449,7 @@
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
                     </div>
+
                     {{-- Start Date --}}
                     <div class="form-group">
                         <label for="start_date" class="form-label">
@@ -493,7 +524,6 @@
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
                     </div>
-
                     {{-- Fuel Rule --}}
                     <div class="form-group">
                         <label for="fuel_rule" class="form-label">
@@ -565,17 +595,19 @@
                         @enderror
                     </div>
 
-                    {{-- Loading Date --}}
+                    {{-- Loading Date & Time --}}
                     <div class="form-group">
                         <label for="loading_date" class="form-label">
-                            Loading Date <span class="required-mark">*</span>
+                            Loading Date &amp; Time <span class="required-mark">*</span>
                         </label>
                         <input
-                            type="date"
+                            type="text"
                             name="loading_date"
                             id="loading_date"
-                            class="form-control"
-                            value="{{ old('loading_date', $assignment->loading_date ? \Illuminate\Support\Carbon::parse($assignment->loading_date)->format('Y-m-d') : '') }}"
+                            class="form-control assignment-datetime"
+                            value="{{ old('loading_date', $assignment->loading_date ? \Illuminate\Support\Carbon::parse($assignment->loading_date)->format('Y-m-d H:i') : '') }}"
+                            placeholder="Select loading date & time"
+                            autocomplete="off"
                             required
                         >
                         @error('loading_date')
@@ -583,21 +615,23 @@
                         @enderror
                     </div>
 
-                    {{-- Delivery Date --}}
+                    {{-- Delivery Date & Time --}}
                     <div class="form-group">
                         <label for="delivery_date" class="form-label">
-                            Delivery Date <span class="required-mark">*</span>
+                            Delivery Date &amp; Time <span class="required-mark">*</span>
                         </label>
                         <input
-                            type="date"
+                            type="text"
                             name="delivery_date"
                             id="delivery_date"
-                            class="form-control"
-                            value="{{ old('delivery_date', $assignment->delivery_date ? \Illuminate\Support\Carbon::parse($assignment->delivery_date)->format('Y-m-d') : '') }}"
+                            class="form-control assignment-datetime"
+                            value="{{ old('delivery_date', $assignment->delivery_date ? \Illuminate\Support\Carbon::parse($assignment->delivery_date)->format('Y-m-d H:i') : '') }}"
+                            placeholder="Select delivery date & time"
+                            autocomplete="off"
                             required
                         >
                         <div class="form-help">
-                            Delivery can be on the loading date or a later date.
+                            Delivery can be at the loading time or a later date and time.
                         </div>
                         @error('delivery_date')
                             <div class="validation-error">{{ $message }}</div>
@@ -634,6 +668,7 @@
 
         </div>
     </div>
+
     {{-- PENDING LEAVE CONFIRMATION MODAL --}}
     @if(session('pending_sick_leave_warning'))
         <div
@@ -706,6 +741,52 @@
 
 </div>
 
+{{-- FLATPICKR DATE & TIME PICKER --}}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    if (typeof flatpickr !== 'undefined') {
+
+        flatpickr(".assignment-datetime", {
+
+            enableTime: true,
+            dateFormat: "Y-m-d H:i",
+            altInput: true,
+            altFormat: "d-m-Y h:i K",
+            time_24hr: false,
+            minuteIncrement: 5,
+            allowInput: true,
+            disableMobile: true,
+            clickOpens: true,
+
+            onReady: function (selectedDates, dateStr, instance) {
+
+                const doneButton = document.createElement('button');
+
+                doneButton.type = 'button';
+                doneButton.className = 'flatpickr-done-btn';
+                doneButton.textContent = 'Done';
+
+                doneButton.addEventListener('click', function () {
+                    instance.close();
+                });
+
+                instance.calendarContainer.appendChild(doneButton);
+            }
+        });
+
+    } else {
+
+        console.error('Flatpickr library failed to load.');
+
+    }
+
+});
+</script>
+
+{{-- EXISTING PENDING LEAVE CONFIRMATION SCRIPT --}}
 @if(session('pending_sick_leave_warning'))
     <script>
         document.addEventListener('DOMContentLoaded', function () {

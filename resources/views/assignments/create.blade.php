@@ -2,6 +2,8 @@
 
 @section('content')
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
 <style>
     .assignment-create-page {
         max-width: 1100px;
@@ -273,6 +275,34 @@
         color: #ffffff;
     }
 
+    /* Assignment Date & Time Picker */
+    .assignment-datetime:not(.flatpickr-input) {
+        padding-right: 38px !important;
+    }
+
+    .flatpickr-calendar {
+        border-radius: 12px;
+        box-shadow: 0 8px 25px rgba(15,23,42,.15);
+    }
+
+    .flatpickr-done-btn {
+        display: block;
+        width: calc(100% - 16px);
+        margin: 8px;
+        padding: 9px;
+        border: none;
+        border-radius: 6px;
+        background: #0d6efd;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .flatpickr-done-btn:hover {
+        background: #0b5ed7;
+    }
+
     @media (max-width: 700px) {
         .assignment-grid {
             grid-template-columns: 1fr;
@@ -472,6 +502,7 @@
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
                     </div>
+
                     {{-- Rate --}}
                     <div class="assignment-field">
                         <label for="rate">
@@ -549,24 +580,25 @@
                     </div>
                 </div>
             </div>
-
             {{-- LOADING, DELIVERY AND FREIGHT --}}
             <div class="assignment-section">
                 <h2 class="assignment-section-title">Loading &amp; Delivery</h2>
 
                 <div class="assignment-grid">
 
-                    {{-- Loading Date --}}
+                    {{-- Loading Date & Time --}}
                     <div class="assignment-field">
                         <label for="loading_date">
-                            Loading Date <span class="required-mark">*</span>
+                            Loading Date &amp; Time <span class="required-mark">*</span>
                         </label>
                         <input
-                            type="date"
+                            type="text"
                             id="loading_date"
                             name="loading_date"
                             value="{{ old('loading_date') }}"
-                            class="assignment-input"
+                            class="assignment-input assignment-datetime"
+                            placeholder="Select loading date & time"
+                            autocomplete="off"
                             required
                         >
                         @error('loading_date')
@@ -574,19 +606,24 @@
                         @enderror
                     </div>
 
-                    {{-- Delivery Date --}}
+                    {{-- Delivery Date & Time --}}
                     <div class="assignment-field">
                         <label for="delivery_date">
-                            Delivery Date <span class="required-mark">*</span>
+                            Delivery Date &amp; Time <span class="required-mark">*</span>
                         </label>
                         <input
-                            type="date"
+                            type="text"
                             id="delivery_date"
                             name="delivery_date"
                             value="{{ old('delivery_date') }}"
-                            class="assignment-input"
+                            class="assignment-input assignment-datetime"
+                            placeholder="Select delivery date & time"
+                            autocomplete="off"
                             required
                         >
+                        <div class="assignment-help">
+                            Delivery can be at the loading time or a later date and time.
+                        </div>
                         @error('delivery_date')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
@@ -726,6 +763,52 @@
 
 </div>
 
+{{-- FLATPICKR DATE & TIME PICKER --}}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    if (typeof flatpickr !== 'undefined') {
+
+        flatpickr(".assignment-datetime", {
+
+            enableTime: true,
+            dateFormat: "Y-m-d H:i",
+            altInput: true,
+            altFormat: "d-m-Y h:i K",
+            time_24hr: false,
+            minuteIncrement: 5,
+            allowInput: true,
+            disableMobile: true,
+            clickOpens: true,
+
+            onReady: function (selectedDates, dateStr, instance) {
+
+                const doneButton = document.createElement('button');
+
+                doneButton.type = 'button';
+                doneButton.className = 'flatpickr-done-btn';
+                doneButton.textContent = 'Done';
+
+                doneButton.addEventListener('click', function () {
+                    instance.close();
+                });
+
+                instance.calendarContainer.appendChild(doneButton);
+            }
+        });
+
+    } else {
+
+        console.error('Flatpickr library failed to load.');
+
+    }
+
+});
+</script>
+
+{{-- EXISTING PENDING LEAVE CONFIRMATION SCRIPT --}}
 @if(session('pending_sick_leave_warning'))
     <script>
         document.addEventListener('DOMContentLoaded', function () {

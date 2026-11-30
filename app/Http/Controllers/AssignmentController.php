@@ -326,8 +326,8 @@ class AssignmentController extends Controller
             })
             ->whereNotNull('loading_date')
             ->whereNotNull('delivery_date')
-            ->whereDate('loading_date', '<=', $data['delivery_date'])
-            ->whereDate('delivery_date', '>=', $data['loading_date'])
+            ->where('loading_date', '<=', $data['delivery_date'])
+            ->where('delivery_date', '>=', $data['loading_date'])
             ->exists();
 
         if ($replacementAssignmentConflict) {
@@ -343,6 +343,7 @@ class AssignmentController extends Controller
 
         return "The selected driver is on leave during this period. This assignment will be transferred to the designated replacement driver: {$replacementDriverName}.";
     }
+
     private function assignmentValidationRules(bool $isUpdate): array
     {
         return [
@@ -404,10 +405,14 @@ class AssignmentController extends Controller
             'pickup_location' => ['nullable', 'string'],
             'drop_location' => ['nullable', 'string'],
 
-            'loading_date' => ['required', 'date'],
+            'loading_date' => [
+                'required',
+                'date_format:Y-m-d H:i',
+            ],
+
             'delivery_date' => [
                 'required',
-                'date',
+                'date_format:Y-m-d H:i',
                 'after_or_equal:loading_date',
             ],
 
@@ -451,11 +456,11 @@ class AssignmentController extends Controller
             'status.required' => 'Please select an assignment status.',
             'status.in' => 'Please select a valid assignment status.',
 
-            'loading_date.required' => 'Please select the Loading Date. This field is required for vehicle and driver allocation.',
-            'loading_date.date' => 'Please enter a valid Loading Date.',
-            'delivery_date.required' => 'Please select the Delivery Date. This field is required for vehicle and driver allocation.',
-            'delivery_date.date' => 'Please enter a valid Delivery Date.',
-            'delivery_date.after_or_equal' => 'Delivery Date cannot be before the Loading Date.',
+            'loading_date.required' => 'Please select the Loading Date and Time. This field is required for vehicle and driver allocation.',
+            'loading_date.date_format' => 'Please enter a valid Loading Date and Time.',
+            'delivery_date.required' => 'Please select the Delivery Date and Time. This field is required for vehicle and driver allocation.',
+            'delivery_date.date_format' => 'Please enter a valid Delivery Date and Time.',
+            'delivery_date.after_or_equal' => 'Delivery Date and Time cannot be before the Loading Date and Time.',
 
             'freight_amount.numeric' => 'Freight amount must be a valid number.',
             'freight_amount.min' => 'Freight amount cannot be negative.',
@@ -463,7 +468,6 @@ class AssignmentController extends Controller
             'freight_amount.regex' => 'Freight amount can have up to 8 digits before the decimal and 2 decimal places.',
         ];
     }
-
     /**
      * Validate Leave conflicts against the operational assignment period.
      */
@@ -580,8 +584,8 @@ class AssignmentController extends Controller
             ->where('client_id', $data['client_id'])
             ->where('vehicle_id', $data['vehicle_id'])
             ->where('driver_id', $data['driver_id'])
-            ->whereDate('loading_date', $data['loading_date'])
-            ->whereDate('delivery_date', $data['delivery_date'])
+            ->where('loading_date', $data['loading_date'])
+            ->where('delivery_date', $data['delivery_date'])
             ->where(function ($query) {
                 $query->whereNull('status')
                     ->orWhere('status', '!=', 'Cancelled');
@@ -610,8 +614,8 @@ class AssignmentController extends Controller
             })
             ->whereNotNull('loading_date')
             ->whereNotNull('delivery_date')
-            ->whereDate('loading_date', '<=', $data['delivery_date'])
-            ->whereDate('delivery_date', '>=', $data['loading_date']);
+            ->where('loading_date', '<=', $data['delivery_date'])
+            ->where('delivery_date', '>=', $data['loading_date']);
 
         if ($ignoreId !== null) {
             $overlapQuery->where('id', '!=', $ignoreId);
@@ -655,6 +659,7 @@ class AssignmentController extends Controller
 
         return $prefix . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
     }
+
     public function show(string $id)
     {
         $assignment = Assignment::with(['client', 'vehicle', 'driver'])
@@ -797,21 +802,14 @@ class AssignmentController extends Controller
         $changes = [];
 
         foreach ($allowedFields as $field) {
-    if (!array_key_exists($field, $validated)) {
-        continue;
-    }
+            if (!array_key_exists($field, $validated)) {
+                continue;
+            }
 
-    $newValue = $validated[$field];
-    $oldValue = $assignment->{$field};
+            $newValue = $validated[$field];
+            $oldValue = $assignment->{$field};
 
-            if (
-                in_array($field, [
-                    'start_date',
-                    'end_date',
-                    'loading_date',
-                    'delivery_date',
-                ], true)
-            ) {
+            if (in_array($field, ['start_date', 'end_date'], true)) {
                 $oldValue = $oldValue
                     ? \Illuminate\Support\Carbon::parse($oldValue)->format('Y-m-d')
                     : null;
@@ -821,12 +819,17 @@ class AssignmentController extends Controller
                     : null;
             }
 
-            if (
-                in_array($field, [
-                    'rate',
-                    'freight_amount',
-                ], true)
-            ) {
+            if (in_array($field, ['loading_date', 'delivery_date'], true)) {
+                $oldValue = $oldValue
+                    ? \Illuminate\Support\Carbon::parse($oldValue)->format('Y-m-d H:i')
+                    : null;
+
+                $newValue = $newValue
+                    ? \Illuminate\Support\Carbon::parse($newValue)->format('Y-m-d H:i')
+                    : null;
+            }
+
+            if (in_array($field, ['rate', 'freight_amount'], true)) {
                 $oldValue = $oldValue !== null
                     ? number_format((float) $oldValue, 2, '.', '')
                     : null;

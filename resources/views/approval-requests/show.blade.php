@@ -504,24 +504,35 @@
                                     $displayNew = $newRecord?->driver_name ?? '—';
                                 }
 
-                                if (in_array($field, [
-                                    'start_date',
-                                    'end_date',
-                                    'loading_date',
-                                    'delivery_date',
-                                    'issue_date',
-                                    'expiry_date',
-                                    'trip_start',
-                                    'trip_end',
-                                ])) {
-                                    $displayOld = $oldValue
-                                        ? \Illuminate\Support\Carbon::parse($oldValue)->format('d M Y H:i')
-                                        : '—';
+                               if (in_array($field, [
+    'start_date',
+    'end_date',
+    'loading_date',
+    'delivery_date',
+    'issue_date',
+    'expiry_date',
+    'trip_start',
+    'trip_end',
+])) {
+    $dateOnlyFields = [
+        'start_date',
+        'end_date',
+        'issue_date',
+        'expiry_date',
+    ];
 
-                                    $displayNew = $newValue
-                                        ? \Illuminate\Support\Carbon::parse($newValue)->format('d M Y H:i')
-                                        : '—';
-                                }
+    $format = in_array($field, $dateOnlyFields)
+        ? 'd M Y'
+        : 'd M Y h:i A';
+
+    $displayOld = $oldValue
+        ? \Illuminate\Support\Carbon::parse($oldValue)->format($format)
+        : '—';
+
+    $displayNew = $newValue
+        ? \Illuminate\Support\Carbon::parse($newValue)->format($format)
+        : '—';
+}
                             @endphp
 
                             <tr>
