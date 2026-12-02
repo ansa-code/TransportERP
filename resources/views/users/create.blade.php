@@ -305,12 +305,14 @@
                             </label>
 
                             <input
-                                type="email"
-                                name="email"
-                                class="user-input"
-                                value="{{ old('email') }}"
-                                required
-                            >
+    type="email"
+    name="email"
+    class="user-input"
+    value="{{ old('email') }}"
+    maxlength="255"
+    autocomplete="email"
+    required
+>
 
                             @error('email')
                                 <div class="user-error">

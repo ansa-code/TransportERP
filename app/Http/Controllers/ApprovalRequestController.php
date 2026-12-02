@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\Document;
+use App\Models\Driver;
 use App\Models\DriverAdvance;
 use App\Models\Leave;
 use App\Models\Trip;
+use App\Models\Vehicle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -256,7 +258,8 @@ class ApprovalRequestController extends Controller
                 ]);
 
                 break;
-                /*
+
+            /*
              * TRIP
              */
             case 'Trip':
@@ -302,8 +305,7 @@ class ApprovalRequestController extends Controller
                 }
 
                 break;
-
-            /*
+                /*
              * DOCUMENT UPLOAD
              */
             case 'Document':
@@ -357,6 +359,9 @@ class ApprovalRequestController extends Controller
                     ]);
                 }
 
+                // Synchronize Vehicle/Driver expiry after approval.
+                $this->syncRelatedExpiry($record);
+
                 break;
 
             default:
@@ -366,6 +371,133 @@ class ApprovalRequestController extends Controller
                     'Unsupported approval request type: '
                     . $approvalRequest->request_type
                 );
+        }
+    }
+
+    /**
+     * Synchronize approved document expiry with Vehicle or Driver.
+     */
+    private function syncRelatedExpiry(Document $document): void
+    {
+        $type = strtolower(trim($document->document_type));
+
+        $expiryDate = $document->expiry_date;
+
+        $registrationTypes = [
+            'registration',
+            'vehicle registration',
+            'truck registration',
+        ];
+
+        $insuranceTypes = [
+            'insurance',
+            'vehicle insurance',
+        ];
+
+        $licenseTypes = [
+            'license',
+            'driver license',
+            'driving license',
+        ];
+
+        $visaTypes = [
+            'visa',
+        ];
+
+        /*
+         * VEHICLE REGISTRATION
+         */
+        if (in_array($type, $registrationTypes, true)) {
+
+            $vehicle = $document->related;
+
+            abort_unless(
+                $vehicle instanceof Vehicle,
+                422,
+                'Registration document must be linked to a valid vehicle.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'Registration expiry date is missing. Please correct the document before approval.'
+            );
+
+            $vehicle->update([
+                'registration_expiry' => $expiryDate->toDateString(),
+            ]);
+        }
+
+        /*
+         * VEHICLE INSURANCE
+         */
+        elseif (in_array($type, $insuranceTypes, true)) {
+
+            $vehicle = $document->related;
+
+            abort_unless(
+                $vehicle instanceof Vehicle,
+                422,
+                'Insurance document must be linked to a valid vehicle.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'Insurance expiry date is missing. Please correct the document before approval.'
+            );
+
+            $vehicle->update([
+                'insurance_expiry' => $expiryDate->toDateString(),
+            ]);
+        }
+
+        /*
+         * DRIVER LICENSE
+         */
+        elseif (in_array($type, $licenseTypes, true)) {
+
+            $driver = $document->related;
+
+            abort_unless(
+                $driver instanceof Driver,
+                422,
+                'License document must be linked to a valid driver.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'License expiry date is missing. Please correct the document before approval.'
+            );
+
+            $driver->update([
+                'license_expiry' => $expiryDate->toDateString(),
+            ]);
+        }
+
+        /*
+         * DRIVER VISA
+         */
+        elseif (in_array($type, $visaTypes, true)) {
+
+            $driver = $document->related;
+
+            abort_unless(
+                $driver instanceof Driver,
+                422,
+                'Visa document must be linked to a valid driver.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'Visa expiry date is missing. Please correct the document before approval.'
+            );
+
+            $driver->update([
+                'visa_expiry' => $expiryDate->toDateString(),
+            ]);
         }
     }
 

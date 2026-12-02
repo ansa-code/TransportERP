@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DocumentController extends Controller
@@ -247,6 +248,12 @@ class DocumentController extends Controller
             $validated['related_type']
         );
 
+        $this->validateTrackedDocument(
+            $validated['document_type'],
+            $modelClass,
+            $validated['expiry_date'] ?? null
+        );
+
         abort_unless(
             $modelClass::whereKey($validated['related_id'])->exists(),
             422,
@@ -398,7 +405,11 @@ class DocumentController extends Controller
                 'Expiry Date must be later than Issue Date.',
         ]);
 
-        abort_unless($document->is_current, 422, 'Only the current document can be edited.');
+        abort_unless(
+            $document->is_current,
+            422,
+            'Only the current document can be edited.'
+        );
 
         $pendingRequestExists = ApprovalRequest::where(
             'requestable_type',
@@ -418,6 +429,12 @@ class DocumentController extends Controller
 
         $modelClass = $this->resolveRelatedModel(
             $validated['related_type']
+        );
+
+        $this->validateTrackedDocument(
+            $validated['document_type'],
+            $modelClass,
+            $validated['expiry_date'] ?? null
         );
 
         abort_unless(
@@ -528,6 +545,13 @@ class DocumentController extends Controller
             $document->is_current,
             422,
             'Only the current document can be replaced.'
+        );
+
+        // Validate the final expiry date, including the inherited value.
+        $this->validateTrackedDocument(
+            $document->document_type,
+            $document->related_type,
+            $validated['expiry_date'] ?? $document->expiry_date
         );
 
         $rootDocumentId = $document->parent_document_id ?: $document->id;
@@ -642,6 +666,61 @@ class DocumentController extends Controller
         return redirect()
             ->route('documents.index')
             ->with('success', 'Document deleted successfully.');
+    }
+
+    /**
+     * Validate document type, related entity and expiry requirements.
+     */
+    private function validateTrackedDocument(
+        string $documentType,
+        string $relatedModel,
+        mixed $expiryDate
+    ): void {
+        $type = strtolower(trim($documentType));
+
+        $expectedModel = match ($type) {
+            'registration',
+            'vehicle registration',
+            'truck registration',
+            'insurance',
+            'vehicle insurance' => Vehicle::class,
+
+            'license',
+            'driver license',
+            'driving license',
+            'visa' => Driver::class,
+
+            default => null,
+        };
+
+        // Other document types retain their existing behavior.
+        if ($expectedModel === null) {
+            return;
+        }
+
+        if ($relatedModel !== $expectedModel) {
+            throw ValidationException::withMessages([
+                'related_type' => [
+                    in_array($type, [
+                        'registration',
+                        'vehicle registration',
+                        'truck registration',
+                        'insurance',
+                        'vehicle insurance',
+                    ], true)
+                        ? 'Registration and Insurance documents must be linked to a Vehicle.'
+                        : 'License and Visa documents must be linked to a Driver.',
+                ],
+            ]);
+        }
+
+        if (blank($expiryDate)) {
+            throw ValidationException::withMessages([
+                'expiry_date' => [
+                    'Expiry Date is required for this document type. Please enter a valid expiry date before submitting it for approval.',
+                ],
+            ]);
+        }
     }
 
     private function resolveRelatedModel(string $type): string

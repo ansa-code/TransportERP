@@ -29,27 +29,40 @@ class UserController extends Controller
     }
 
     public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'roles' => ['nullable', 'array'],
-            'roles.*' => ['integer', 'exists:roles,id'],
-        ]);
+{
+    $validated = $request->validate([
+        'name' => ['required', 'string', 'max:255'],
+        'email' => [
+            'required',
+            'string',
+            'email:rfc',
+            'regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/',
+            'max:255',
+            'unique:users,email',
+        ],
+        'password' => ['required', 'string', 'min:8', 'confirmed'],
+        'roles' => ['nullable', 'array'],
+        'roles.*' => ['integer', 'exists:roles,id'],
+    ], [
+        'email.required' => 'Email address is required.',
+        'email.email' => 'Please enter a valid email address.',
+        'email.regex' => 'Email must include a valid domain and extension, for example user@example.com.',
+        'email.unique' => 'This email address is already registered.',
+        'email.max' => 'Email address may not be greater than 255 characters.',
+    ]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-        ]);
+    $user = User::create([
+        'name' => $validated['name'],
+        'email' => $validated['email'],
+        'password' => $validated['password'],
+    ]);
 
-        $user->roles()->sync($validated['roles'] ?? []);
+    $user->roles()->sync($validated['roles'] ?? []);
 
-        return redirect()
-            ->route('users.index')
-            ->with('success', 'User created successfully.');
-    }
+    return redirect()
+        ->route('users.index')
+        ->with('success', 'User created successfully.');
+}
 
     public function show(User $user): View
     {

@@ -292,6 +292,30 @@
         font-weight: 600;
     }
 
+    .document-form-field {
+        width: 100%;
+        min-height: 40px;
+        padding: 9px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        color: #111827;
+        background: #ffffff;
+        font-size: 14px;
+    }
+
+    .document-form-field:focus {
+        outline: none;
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+    }
+
+    .document-field-error {
+        display: block;
+        margin-top: 5px;
+        color: #dc2626;
+        font-size: 12px;
+    }
+
     @media (max-width: 900px) {
         .document-summary-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -457,7 +481,6 @@
         <div class="document-details-grid">
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Document Type
                 </span>
@@ -465,11 +488,9 @@
                 <div class="document-detail-value">
                     {{ $document->document_type }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Document Number
                 </span>
@@ -477,11 +498,9 @@
                 <div class="document-detail-value">
                     {{ $document->document_number ?? '—' }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Issue Date
                 </span>
@@ -489,11 +508,9 @@
                 <div class="document-detail-value">
                     {{ $document->issue_date ? \Carbon\Carbon::parse($document->issue_date)->format('d M Y') : '—' }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Expiry Date
                 </span>
@@ -501,11 +518,9 @@
                 <div class="document-detail-value">
                     {{ $document->expiry_date ? \Carbon\Carbon::parse($document->expiry_date)->format('d M Y') : '—' }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Related Type
                 </span>
@@ -513,11 +528,9 @@
                 <div class="document-detail-value">
                     {{ $document->related_type ? class_basename($document->related_type) : '—' }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Related ID
                 </span>
@@ -525,11 +538,9 @@
                 <div class="document-detail-value">
                     {{ $document->related_id ?? '—' }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Version
                 </span>
@@ -537,11 +548,9 @@
                 <div class="document-detail-value">
                     {{ $document->version }}
                 </div>
-
             </div>
 
             <div class="document-detail-item">
-
                 <span class="document-detail-label">
                     Current Version
                 </span>
@@ -549,12 +558,12 @@
                 <div class="document-detail-value">
                     {{ $document->is_current ? 'Yes' : 'No' }}
                 </div>
-
             </div>
 
         </div>
 
     </div>
+
     <div class="document-section">
 
         <h3 class="document-section-title">
@@ -596,7 +605,6 @@
         @endif
 
     </div>
-
     @if($document->is_current)
 
         <div class="document-section">
@@ -609,6 +617,18 @@
                 <strong>Approval Required:</strong>
                 The replacement will be submitted as a new version for Admin approval. Your current approved document will remain active until the replacement is approved.
             </div>
+
+            @if($errors->any())
+                <div class="document-rejected-notice">
+                    <strong>Please correct the following errors:</strong>
+
+                    <ul style="margin: 8px 0 0; padding-left: 20px;">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             <form
                 action="{{ route('documents.replace', $document) }}"
@@ -632,10 +652,93 @@
                             type="file"
                             id="file"
                             name="file"
-                            class="form-control"
+                            class="document-form-field"
                             accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
                             required
                         >
+
+                        @error('file')
+                            <span class="document-field-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
+
+                    </div>
+
+                    <div class="document-detail-item">
+
+                        <label
+                            for="document_number"
+                            class="document-detail-label"
+                        >
+                            Document Number
+                        </label>
+
+                        <input
+                            type="text"
+                            id="document_number"
+                            name="document_number"
+                            class="document-form-field"
+                            maxlength="150"
+                            value="{{ old('document_number', $document->document_number) }}"
+                            placeholder="Enter document number"
+                        >
+
+                        @error('document_number')
+                            <span class="document-field-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
+
+                    </div>
+
+                    <div class="document-detail-item">
+
+                        <label
+                            for="issue_date"
+                            class="document-detail-label"
+                        >
+                            Issue Date
+                        </label>
+
+                        <input
+                            type="date"
+                            id="issue_date"
+                            name="issue_date"
+                            class="document-form-field"
+                            value="{{ old('issue_date', $document->issue_date ? \Carbon\Carbon::parse($document->issue_date)->format('Y-m-d') : '') }}"
+                        >
+
+                        @error('issue_date')
+                            <span class="document-field-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
+
+                    </div>
+
+                    <div class="document-detail-item">
+
+                        <label
+                            for="expiry_date"
+                            class="document-detail-label"
+                        >
+                            Expiry Date
+                        </label>
+
+                        <input
+                            type="date"
+                            id="expiry_date"
+                            name="expiry_date"
+                            class="document-form-field"
+                            value="{{ old('expiry_date', $document->expiry_date ? \Carbon\Carbon::parse($document->expiry_date)->format('Y-m-d') : '') }}"
+                        >
+
+                        @error('expiry_date')
+                            <span class="document-field-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
 
                     </div>
 
@@ -651,9 +754,16 @@
                         <textarea
                             id="notes"
                             name="notes"
-                            class="form-control"
+                            class="document-form-field"
                             rows="3"
-                        ></textarea>
+                            placeholder="Enter notes (optional)"
+                        >{{ old('notes') }}</textarea>
+
+                        @error('notes')
+                            <span class="document-field-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
 
                     </div>
 
@@ -829,6 +939,7 @@
         @endif
 
     </div>
+
     <div class="document-section">
 
         <h3 class="document-section-title">
