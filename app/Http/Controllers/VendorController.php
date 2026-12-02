@@ -99,154 +99,25 @@ class VendorController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-
-            'vendor_name' => [
-                'required',
-                'string',
-                'max:255',
-                'regex:/^[\pL\s&.,\'-]+$/u',
-            ],
-
-            'company_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
-            'phone' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            'contact' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'email' => [
-                'nullable',
-                'string',
-                'email',
-                'max:255',
-                'regex:/^[A-Za-z0-9._%+-]+@gmail\.com$/i',
-            ],
-
-            'address' => [
-                'nullable',
-                'string',
-            ],
-
-            'service_type' => [
-                'required',
-                'array',
-                'min:1',
-            ],
-
-            'service_type.*' => [
-                'required',
-                'string',
-                'max:100',
-            ],
-
-            'supplied_vehicle_plates' => [
-                'nullable',
-                'array',
-            ],
-
-            'supplied_vehicle_plates.*' => [
-                'required',
-                'string',
-                'exists:vehicles,plate_number',
-            ],
-
-            'rate_per_day' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'rate_per_month' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'rate_per_trip' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'custom_rate' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'custom_rate_label' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'payment_terms' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'payment_terms_days' => [
-                'nullable',
-                'integer',
-                'min:0',
-            ],
-
-            'tax_registration_data' => [
-                'nullable',
-                'string',
-            ],
-
-            'status' => [
-                'required',
-                'in:Active,Inactive,Archived',
-            ],
-
-            'notes' => [
-                'nullable',
-                'string',
-            ],
-
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Store Multiple Values
-        |--------------------------------------------------------------------------
-        */
-        $validated['address'] = $validated['address'] ?? '';
-        $validated['service_type'] = implode(
-            ', ',
-            $validated['service_type']
+        $validated = $request->validate(
+            $this->vendorValidationRules()
         );
 
-        $validated['supplied_vehicle_plates'] =
-            !empty($validated['supplied_vehicle_plates'])
-                ? implode(
-                    ', ',
-                    $validated['supplied_vehicle_plates']
-                )
-                : null;
+        $validated['vendor_name'] = trim($validated['vendor_name']);
+        $validated['company_name'] = trim($validated['company_name']);
+
+        if ($this->vendorAlreadyExists(
+            $validated['vendor_name'],
+            $validated['company_name']
+        )) {
+            return back()
+                ->withErrors([
+                    'vendor_name' => 'A vendor with this Vendor Name and Company Name already exists.',
+                ])
+                ->withInput();
+        }
+
+        $validated = $this->prepareVendorData($validated);
 
         $vendor = Vendor::create($validated);
 
@@ -262,6 +133,55 @@ class VendorController extends Controller
                 'success',
                 'Vendor Added Successfully!'
             );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Quick Store Vendor (Maintenance Modal)
+    |--------------------------------------------------------------------------
+    */
+
+    public function quickStore(Request $request)
+    {
+        $validated = $request->validate(
+            $this->vendorValidationRules()
+        );
+
+        $validated['vendor_name'] = trim($validated['vendor_name']);
+        $validated['company_name'] = trim($validated['company_name']);
+
+        if ($this->vendorAlreadyExists(
+            $validated['vendor_name'],
+            $validated['company_name']
+        )) {
+            return response()->json([
+                'message' => 'A vendor with this Vendor Name and Company Name already exists.',
+                'errors' => [
+                    'vendor_name' => [
+                        'A vendor with this Vendor Name and Company Name already exists.',
+                    ],
+                ],
+            ], 422);
+        }
+
+        $validated = $this->prepareVendorData($validated);
+
+        $vendor = Vendor::create($validated);
+
+        $this->activityLogService->created(
+            module: 'Vendors',
+            subject: $vendor,
+            description: "Created vendor record: {$vendor->vendor_name}."
+        );
+
+        return response()->json([
+            'message' => 'Vendor Added Successfully!',
+            'vendor' => [
+                'id' => $vendor->id,
+                'vendor_name' => $vendor->vendor_name,
+                'company_name' => $vendor->company_name,
+            ],
+        ], 201);
     }
 
     /*
@@ -300,7 +220,6 @@ class VendorController extends Controller
             )
         );
     }
-
     /*
     |--------------------------------------------------------------------------
     | Update Vendor
@@ -311,154 +230,24 @@ class VendorController extends Controller
     {
         $vendor = Vendor::findOrFail($id);
 
-        $validated = $request->validate([
+        $validated = $request->validate($this->vendorValidationRules());
 
-            'vendor_name' => [
-                'required',
-                'string',
-                'max:255',
-                'regex:/^[\pL\s&.,\'-]+$/u',
-            ],
+        $validated['vendor_name'] = trim($validated['vendor_name']);
+        $validated['company_name'] = trim($validated['company_name']);
 
-            'company_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
+        if ($this->vendorAlreadyExists(
+            $validated['vendor_name'],
+            $validated['company_name'],
+            $vendor->id
+        )) {
+            return back()
+                ->withErrors([
+                    'vendor_name' => 'Another vendor with this Vendor Name and Company Name already exists.',
+                ])
+                ->withInput();
+        }
 
-            'phone' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            'contact' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'email' => [
-                'nullable',
-                'string',
-                'email',
-                'max:255',
-                'regex:/^[A-Za-z0-9._%+-]+@gmail\.com$/i',
-            ],
-
-            'address' => [
-                'nullable',
-                'string',
-            ],
-
-            'service_type' => [
-                'required',
-                'array',
-                'min:1',
-            ],
-
-            'service_type.*' => [
-                'required',
-                'string',
-                'max:100',
-            ],
-
-            'supplied_vehicle_plates' => [
-                'nullable',
-                'array',
-            ],
-
-            'supplied_vehicle_plates.*' => [
-                'required',
-                'string',
-                'exists:vehicles,plate_number',
-            ],
-
-            'rate_per_day' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'rate_per_month' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'rate_per_trip' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'custom_rate' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:999999999.99',
-                'regex:/^\d{1,9}(\.\d{1,2})?$/',
-            ],
-
-            'custom_rate_label' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'payment_terms' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'payment_terms_days' => [
-                'nullable',
-                'integer',
-                'min:0',
-            ],
-
-            'tax_registration_data' => [
-                'nullable',
-                'string',
-            ],
-
-            'status' => [
-                'required',
-                'in:Active,Inactive,Archived',
-            ],
-
-            'notes' => [
-                'nullable',
-                'string',
-            ],
-
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Store Multiple Values
-        |--------------------------------------------------------------------------
-        */
-
-        $validated['service_type'] = implode(
-            ', ',
-            $validated['service_type']
-        );
-
-        $validated['supplied_vehicle_plates'] =
-            !empty($validated['supplied_vehicle_plates'])
-                ? implode(
-                    ', ',
-                    $validated['supplied_vehicle_plates']
-                )
-                : null;
+        $validated = $this->prepareVendorData($validated);
 
         $oldValues = $vendor->getAttributes();
 
@@ -508,5 +297,194 @@ class VendorController extends Controller
                 'success',
                 'Vendor Deleted Successfully!'
             );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Vendor Validation Rules
+    |--------------------------------------------------------------------------
+    */
+
+    private function vendorValidationRules(): array
+    {
+        return [
+            'vendor_name' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/^[\pL\s&.,\'-]+$/u',
+            ],
+
+            'company_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'phone' => [
+                'nullable',
+                'string',
+                'max:50',
+            ],
+
+            'contact' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'email' => [
+                'nullable',
+                'string',
+                'email',
+                'max:255',
+                'regex:/^[A-Za-z0-9._%+-]+@gmail\.com$/i',
+            ],
+
+            'address' => [
+                'nullable',
+                'string',
+            ],
+
+            'service_type' => [
+                'required',
+                'array',
+                'min:1',
+            ],
+
+            'service_type.*' => [
+                'required',
+                'string',
+                'max:100',
+            ],
+
+            'supplied_vehicle_plates' => [
+                'nullable',
+                'array',
+            ],
+
+            'supplied_vehicle_plates.*' => [
+                'required',
+                'string',
+                'exists:vehicles,plate_number',
+            ],
+
+            'rate_per_day' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:999999999.99',
+                'regex:/^\d{1,9}(\.\d{1,2})?$/',
+            ],
+
+            'rate_per_month' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:999999999.99',
+                'regex:/^\d{1,9}(\.\d{1,2})?$/',
+            ],
+
+            'rate_per_trip' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:999999999.99',
+                'regex:/^\d{1,9}(\.\d{1,2})?$/',
+            ],
+
+            'custom_rate' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:999999999.99',
+                'regex:/^\d{1,9}(\.\d{1,2})?$/',
+            ],
+
+            'custom_rate_label' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'payment_terms' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'payment_terms_days' => [
+                'nullable',
+                'integer',
+                'min:0',
+            ],
+
+            'tax_registration_data' => [
+                'nullable',
+                'string',
+            ],
+
+            'status' => [
+                'required',
+                'in:Active,Inactive,Archived',
+            ],
+
+            'notes' => [
+                'nullable',
+                'string',
+            ],
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Check Duplicate Vendor
+    |--------------------------------------------------------------------------
+    */
+
+    private function vendorAlreadyExists(
+        string $vendorName,
+        string $companyName,
+        ?int $ignoreId = null
+    ): bool {
+        return Vendor::query()
+            ->whereRaw(
+                'LOWER(TRIM(vendor_name)) = ?',
+                [mb_strtolower(trim($vendorName))]
+            )
+            ->whereRaw(
+                'LOWER(TRIM(company_name)) = ?',
+                [mb_strtolower(trim($companyName))]
+            )
+            ->when($ignoreId, function ($query) use ($ignoreId) {
+                $query->where('id', '!=', $ignoreId);
+            })
+            ->exists();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Prepare Vendor Data
+    |--------------------------------------------------------------------------
+    */
+
+    private function prepareVendorData(array $validated): array
+    {
+        $validated['address'] = $validated['address'] ?? '';
+
+        $validated['service_type'] = implode(
+            ', ',
+            $validated['service_type']
+        );
+
+        $validated['supplied_vehicle_plates'] =
+            !empty($validated['supplied_vehicle_plates'])
+                ? implode(
+                    ', ',
+                    $validated['supplied_vehicle_plates']
+                )
+                : null;
+
+        return $validated;
     }
 }

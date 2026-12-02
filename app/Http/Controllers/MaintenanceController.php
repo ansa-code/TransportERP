@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Maintenance;
 use App\Models\Vehicle;
+use App\Models\Vendor;
 use App\Models\Fuel;
 use App\Services\ActivityLogService;
 use Carbon\Carbon;
@@ -30,12 +31,17 @@ class MaintenanceController extends Controller
         $search = $request->search;
         $repairType = $request->repair_type;
 
-        $maintenances = Maintenance::with('vehicle')
+        $maintenances = Maintenance::with(['vehicle', 'vendor'])
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('maintenance_no', 'like', "%{$search}%")
                         ->orWhere('repair_type', 'like', "%{$search}%")
                         ->orWhere('workshop', 'like', "%{$search}%");
+
+                    $q->orWhereHas('vendor', function ($vendorQuery) use ($search) {
+                        $vendorQuery->where('vendor_name', 'like', "%{$search}%")
+                            ->orWhere('company_name', 'like', "%{$search}%");
+                    });
 
                     $q->orWhereHas('vehicle', function ($vehicleQuery) use ($search) {
                         $vehicleQuery->where('plate_number', 'like', "%{$search}%");
@@ -170,7 +176,12 @@ class MaintenanceController extends Controller
     {
         $vehicles = Vehicle::orderBy('plate_number')->get();
 
-        return view('maintenances.create', compact('vehicles'));
+        $vendors = Vendor::orderBy('vendor_name')->get();
+
+        return view(
+            'maintenances.create',
+            compact('vehicles', 'vendors')
+        );
     }
 
     /*
@@ -185,6 +196,11 @@ class MaintenanceController extends Controller
             'vehicle_id' => [
                 'required',
                 'exists:vehicles,id',
+            ],
+
+            'vendor_id' => [
+                'nullable',
+                'exists:vendors,id',
             ],
 
             'maintenance_date' => [
@@ -270,17 +286,17 @@ class MaintenanceController extends Controller
                 'in:Open,In Progress,Completed,Cancelled',
             ],
 
-           'next_service_date' => [
-    'nullable',
-    'date',
-    function ($attribute, $value, $fail) use ($request) {
-        $end = $request->input('out_of_service_end');
+            'next_service_date' => [
+                'nullable',
+                'date',
+                function ($attribute, $value, $fail) use ($request) {
+                    $end = $request->input('out_of_service_end');
 
-        if ($value && $end && $value <= $end) {
-            $fail('Next Service Date must be after the Out-of-Service End date.');
-        }
-    },
-],
+                    if ($value && $end && $value <= $end) {
+                        $fail('Next Service Date must be after the Out-of-Service End date.');
+                    }
+                },
+            ],
 
             'remarks' => [
                 'nullable',
@@ -289,6 +305,8 @@ class MaintenanceController extends Controller
         ], [
             'vehicle_id.required' => 'Please select a vehicle.',
             'vehicle_id.exists' => 'The selected vehicle is invalid.',
+
+            'vendor_id.exists' => 'The selected vendor is invalid.',
 
             'maintenance_date.required' => 'Please enter the maintenance date.',
             'maintenance_date.date' => 'Please enter a valid maintenance date.',
@@ -334,6 +352,21 @@ class MaintenanceController extends Controller
             'next_service_date.date' => 'Please enter a valid Next Service Date.',
             'next_service_date.after' => 'Next Service Date must be a future date.',
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Vendor Compatibility
+        |--------------------------------------------------------------------------
+        */
+
+        $validated['vendor_id'] = $validated['vendor_id'] ?? null;
+
+        if ($validated['vendor_id']) {
+            $vendor = Vendor::findOrFail($validated['vendor_id']);
+
+            // Keep the legacy workshop field populated.
+            $validated['workshop'] = $vendor->vendor_name;
+        }
 
         $validated['repair_type'] = implode(', ', $validated['repair_type']);
 
@@ -367,7 +400,6 @@ class MaintenanceController extends Controller
             ->route('maintenances.index')
             ->with('success', 'Maintenance Record Added Successfully!');
     }
-
     /*
     |--------------------------------------------------------------------------
     | Show Maintenance
@@ -376,10 +408,11 @@ class MaintenanceController extends Controller
 
     public function show($id)
     {
-        $maintenance = Maintenance::with('vehicle')->findOrFail($id);
+        $maintenance = Maintenance::with(['vehicle', 'vendor'])->findOrFail($id);
 
         return view('maintenances.show', compact('maintenance'));
     }
+
     /*
     |--------------------------------------------------------------------------
     | Edit Maintenance Form
@@ -388,12 +421,15 @@ class MaintenanceController extends Controller
 
     public function edit($id)
     {
-        $maintenance = Maintenance::findOrFail($id);
+        $maintenance = Maintenance::with('vendor')->findOrFail($id);
+
         $vehicles = Vehicle::orderBy('plate_number')->get();
+
+        $vendors = Vendor::orderBy('vendor_name')->get();
 
         return view(
             'maintenances.edit',
-            compact('maintenance', 'vehicles')
+            compact('maintenance', 'vehicles', 'vendors')
         );
     }
 
@@ -406,12 +442,18 @@ class MaintenanceController extends Controller
     public function update(Request $request, $id)
     {
         $maintenance = Maintenance::findOrFail($id);
+
         $oldValues = $maintenance->getAttributes();
 
         $validated = $request->validate([
             'vehicle_id' => [
                 'required',
                 'exists:vehicles,id',
+            ],
+
+            'vendor_id' => [
+                'nullable',
+                'exists:vendors,id',
             ],
 
             'maintenance_date' => [
@@ -497,17 +539,17 @@ class MaintenanceController extends Controller
                 'in:Open,In Progress,Completed,Cancelled',
             ],
 
-           'next_service_date' => [
-    'nullable',
-    'date',
-    function ($attribute, $value, $fail) use ($request) {
-        $end = $request->input('out_of_service_end');
+            'next_service_date' => [
+                'nullable',
+                'date',
+                function ($attribute, $value, $fail) use ($request) {
+                    $end = $request->input('out_of_service_end');
 
-        if ($value && $end && $value <= $end) {
-            $fail('Next Service Date must be after the Out-of-Service End date.');
-        }
-    },
-],
+                    if ($value && $end && $value <= $end) {
+                        $fail('Next Service Date must be after the Out-of-Service End date.');
+                    }
+                },
+            ],
 
             'remarks' => [
                 'nullable',
@@ -516,6 +558,8 @@ class MaintenanceController extends Controller
         ], [
             'vehicle_id.required' => 'Please select a vehicle.',
             'vehicle_id.exists' => 'The selected vehicle is invalid.',
+
+            'vendor_id.exists' => 'The selected vendor is invalid.',
 
             'maintenance_date.required' => 'Please enter the maintenance date.',
             'maintenance_date.date' => 'Please enter a valid maintenance date.',
@@ -561,6 +605,21 @@ class MaintenanceController extends Controller
             'next_service_date.date' => 'Please enter a valid Next Service Date.',
             'next_service_date.after' => 'Next Service Date must be a future date.',
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Vendor Compatibility
+        |--------------------------------------------------------------------------
+        */
+
+        $validated['vendor_id'] = $validated['vendor_id'] ?? null;
+
+        if ($validated['vendor_id']) {
+            $vendor = Vendor::findOrFail($validated['vendor_id']);
+
+            // Keep the legacy workshop field populated.
+            $validated['workshop'] = $vendor->vendor_name;
+        }
 
         $validated['repair_type'] = implode(', ', $validated['repair_type']);
 

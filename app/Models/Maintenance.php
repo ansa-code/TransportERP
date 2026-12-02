@@ -9,6 +9,7 @@ class Maintenance extends Model
     protected $fillable = [
         'maintenance_no',
         'vehicle_id',
+        'vendor_id',
         'maintenance_date',
         'repair_type',
         'workshop',
@@ -42,5 +43,10 @@ class Maintenance extends Model
     public function vehicle()
     {
         return $this->belongsTo(Vehicle::class);
+    }
+
+    public function vendor()
+    {
+        return $this->belongsTo(Vendor::class);
     }
 }

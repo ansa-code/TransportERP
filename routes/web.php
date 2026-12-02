@@ -97,6 +97,11 @@ Route::resource('leaves', LeaveController::class);
 |--------------------------------------------------------------------------
 */
 
+Route::post(
+    'vendors/quick-store',
+    [VendorController::class, 'quickStore']
+)->name('vendors.quick-store');
+
 Route::resource('vendors', VendorController::class);
 
 Route::get(
@@ -196,7 +201,7 @@ Route::patch(
 
 Route::resource('users', UserController::class);
 
-   /*
+/*
 |--------------------------------------------------------------------------
 | Documents
 |--------------------------------------------------------------------------
@@ -217,6 +222,7 @@ Route::middleware(['auth'])->group(function () {
     )->name('documents.replace');
 
 });
+
 /*
 |--------------------------------------------------------------------------
 | Activity Logs
@@ -246,7 +252,6 @@ Route::patch('error-logs/{id}/resolve', [ErrorLogController::class, 'resolve'])
 
 Route::patch('error-logs/{id}/reopen', [ErrorLogController::class, 'reopen'])
     ->name('error-logs.reopen');
-
 
 /*
 |--------------------------------------------------------------------------
