@@ -3,6 +3,7 @@
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\SettingsAccess;
 use App\Models\ErrorLog;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -68,11 +69,20 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (Throwable $e, Request $request) {
 
-        \Illuminate\Support\Facades\Log::error('DASHBOARD DEBUG: '.$e->getMessage(), [
-    'file' => $e->getFile(),
-    'line' => $e->getLine(),
-    'url' => $request->fullUrl(),
-]);
+            // Authentication exceptions should use Laravel's
+            // default handling and redirect users to the login page.
+            if ($e instanceof AuthenticationException) {
+                return null;
+            }
+
+            \Illuminate\Support\Facades\Log::error(
+                'DASHBOARD DEBUG: '.$e->getMessage(),
+                [
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                    'url' => $request->fullUrl(),
+                ]
+            );
 
             // Validation errors should continue through Laravel's
             // normal validation flow.

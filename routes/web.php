@@ -31,7 +31,7 @@ use App\Http\Controllers\ApprovalRequestController;
 
 /*
 |--------------------------------------------------------------------------
-| Welcome
+| Public Routes
 |--------------------------------------------------------------------------
 */
 
@@ -43,137 +43,136 @@ Route::get('/health-check', function () {
     return response('Laravel is running', 200);
 });
 
-/*
-|--------------------------------------------------------------------------
-| Authentication
-|--------------------------------------------------------------------------
-*/
-
 Route::get('/login', function () {
     return view('welcome');
 })->name('login');
 
 Route::post('/login', [LoginController::class, 'login']);
 
-Route::post('/logout', [LoginController::class, 'logout'])
-    ->name('logout');
-
 /*
 |--------------------------------------------------------------------------
-| Dashboard
+| Protected Routes
 |--------------------------------------------------------------------------
 */
-
-Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware('auth');
-
-/*
-|--------------------------------------------------------------------------
-| Fleet & Operations
-|--------------------------------------------------------------------------
-*/
-
-Route::resource('vehicles', VehicleController::class);
-
-Route::resource('drivers', DriverController::class);
-
-Route::resource('clients', ClientController::class);
 
 Route::middleware(['auth'])->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authentication
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/logout', [LoginController::class, 'logout'])
+        ->name('logout');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Dashboard
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fleet & Operations
+    |--------------------------------------------------------------------------
+    */
+
+    Route::resource('vehicles', VehicleController::class);
+
+    Route::resource('drivers', DriverController::class);
+
+    Route::resource('clients', ClientController::class);
+
     Route::resource('assignments', AssignmentController::class);
-});
 
-Route::middleware(['auth'])->group(function () {
     Route::resource('trips', TripController::class);
-});
 
-Route::resource('maintenances', MaintenanceController::class);
+    Route::resource('maintenances', MaintenanceController::class);
 
-Route::resource('leaves', LeaveController::class);
+    Route::resource('leaves', LeaveController::class);
 
-/*
-|--------------------------------------------------------------------------
-| Finance
-|--------------------------------------------------------------------------
-*/
+    /*
+    |--------------------------------------------------------------------------
+    | Finance
+    |--------------------------------------------------------------------------
+    */
 
-Route::post(
-    'vendors/quick-store',
-    [VendorController::class, 'quickStore']
-)->name('vendors.quick-store');
+    Route::post(
+        'vendors/quick-store',
+        [VendorController::class, 'quickStore']
+    )->name('vendors.quick-store');
 
-Route::resource('vendors', VendorController::class);
+    Route::resource('vendors', VendorController::class);
 
-Route::get(
-    'fuels/{id}/receipt',
-    [FuelController::class, 'receipt']
-)->name('fuels.receipt');
+    Route::get(
+        'fuels/{id}/receipt',
+        [FuelController::class, 'receipt']
+    )->name('fuels.receipt');
 
-Route::resource('fuels', FuelController::class);
+    Route::resource('fuels', FuelController::class);
 
-Route::get(
-    'expenses/{id}/receipt',
-    [ExpenseController::class, 'receipt']
-)->name('expenses.receipt');
+    Route::get(
+        'expenses/{id}/receipt',
+        [ExpenseController::class, 'receipt']
+    )->name('expenses.receipt');
 
-Route::resource('expenses', ExpenseController::class);
+    Route::resource('expenses', ExpenseController::class);
 
-Route::get(
-    'invoices/client-records/{clientId}',
-    [InvoiceController::class, 'getClientRecords']
-)->name('invoices.client-records');
+    Route::get(
+        'invoices/client-records/{clientId}',
+        [InvoiceController::class, 'getClientRecords']
+    )->name('invoices.client-records');
 
-Route::resource('invoices', InvoiceController::class);
+    Route::resource('invoices', InvoiceController::class);
 
-Route::get(
-    'invoices/{id}/pdf',
-    [InvoiceController::class, 'pdf']
-)->name('invoices.pdf');
+    Route::get(
+        'invoices/{id}/pdf',
+        [InvoiceController::class, 'pdf']
+    )->name('invoices.pdf');
 
-Route::post(
-    'invoices/{id}/email',
-    [InvoiceController::class, 'email']
-)->name('invoices.email');
+    Route::post(
+        'invoices/{id}/email',
+        [InvoiceController::class, 'email']
+    )->name('invoices.email');
 
-Route::resource('payrolls', PayrollController::class);
+    Route::resource('payrolls', PayrollController::class);
 
-Route::get(
-    'traffic-fines/{id}/attachment',
-    [TrafficFineController::class, 'attachment']
-)->name('traffic-fines.attachment');
+    Route::get(
+        'traffic-fines/{id}/attachment',
+        [TrafficFineController::class, 'attachment']
+    )->name('traffic-fines.attachment');
 
-Route::resource('traffic-fines', TrafficFineController::class);
+    Route::resource('traffic-fines', TrafficFineController::class);
 
-Route::middleware(['auth'])->group(function () {
     Route::resource('driver-advances', DriverAdvanceController::class);
-});
 
-Route::get(
-    'payments/{payment}/attachment',
-    [PaymentController::class, 'attachment']
-)->name('payments.attachment');
+    Route::get(
+        'payments/{payment}/attachment',
+        [PaymentController::class, 'attachment']
+    )->name('payments.attachment');
 
-Route::resource('payments', PaymentController::class);
+    Route::resource('payments', PaymentController::class);
 
-/*
-|--------------------------------------------------------------------------
-| Reports
-|--------------------------------------------------------------------------
-*/
+    /*
+    |--------------------------------------------------------------------------
+    | Reports
+    |--------------------------------------------------------------------------
+    */
 
-Route::get('/reports', [ReportController::class, 'index'])
-    ->name('reports.index');
+    Route::get('/reports', [ReportController::class, 'index'])
+        ->name('reports.index');
 
-Route::get('/reports/data', [ReportController::class, 'data'])
-    ->name('reports.data');
+    Route::get('/reports/data', [ReportController::class, 'data'])
+        ->name('reports.data');
 
-/*
-|--------------------------------------------------------------------------
-| Alerts
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware('auth')->group(function () {
+    /*
+    |--------------------------------------------------------------------------
+    | Alerts
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/alerts', [AlertController::class, 'index'])
         ->name('alerts.index');
@@ -184,30 +183,26 @@ Route::middleware('auth')->group(function () {
     Route::patch('/alerts/read-all', [AlertController::class, 'markAllAsRead'])
         ->name('alerts.read-all');
 
-});
+    /*
+    |--------------------------------------------------------------------------
+    | Roles & Permissions
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Roles & Permissions
-|--------------------------------------------------------------------------
-*/
+    Route::resource('roles', RoleController::class);
 
-Route::resource('roles', RoleController::class);
+    Route::patch(
+        'roles/{role}/toggle-status',
+        [RoleController::class, 'toggleStatus']
+    )->name('roles.toggle-status');
 
-Route::patch(
-    'roles/{role}/toggle-status',
-    [RoleController::class, 'toggleStatus']
-)->name('roles.toggle-status');
+    Route::resource('users', UserController::class);
 
-Route::resource('users', UserController::class);
-
-/*
-|--------------------------------------------------------------------------
-| Documents
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware(['auth'])->group(function () {
+    /*
+    |--------------------------------------------------------------------------
+    | Documents
+    |--------------------------------------------------------------------------
+    */
 
     Route::get(
         'documents/{document}/file',
@@ -221,45 +216,41 @@ Route::middleware(['auth'])->group(function () {
         [DocumentController::class, 'replace']
     )->name('documents.replace');
 
-});
+    /*
+    |--------------------------------------------------------------------------
+    | Activity Logs
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Activity Logs
-|--------------------------------------------------------------------------
-*/
+    Route::get('/activity-logs', [ActivityLogController::class, 'index'])
+        ->name('activity-logs.index');
 
-Route::get('/activity-logs', [ActivityLogController::class, 'index'])
-    ->name('activity-logs.index');
+    Route::get('/activity-logs/{activityLog}', [ActivityLogController::class, 'show'])
+        ->name('activity-logs.show');
 
-Route::get('/activity-logs/{activityLog}', [ActivityLogController::class, 'show'])
-    ->name('activity-logs.show');
+    /*
+    |--------------------------------------------------------------------------
+    | Error Logs
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Error Logs
-|--------------------------------------------------------------------------
-*/
+    Route::get('error-logs', [ErrorLogController::class, 'index'])
+        ->name('error-logs.index');
 
-Route::get('error-logs', [ErrorLogController::class, 'index'])
-    ->name('error-logs.index');
+    Route::get('error-logs/{id}', [ErrorLogController::class, 'show'])
+        ->name('error-logs.show');
 
-Route::get('error-logs/{id}', [ErrorLogController::class, 'show'])
-    ->name('error-logs.show');
+    Route::patch('error-logs/{id}/resolve', [ErrorLogController::class, 'resolve'])
+        ->name('error-logs.resolve');
 
-Route::patch('error-logs/{id}/resolve', [ErrorLogController::class, 'resolve'])
-    ->name('error-logs.resolve');
+    Route::patch('error-logs/{id}/reopen', [ErrorLogController::class, 'reopen'])
+        ->name('error-logs.reopen');
 
-Route::patch('error-logs/{id}/reopen', [ErrorLogController::class, 'reopen'])
-    ->name('error-logs.reopen');
-
-/*
-|--------------------------------------------------------------------------
-| Approval Requests
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware(['auth'])->group(function () {
+    /*
+    |--------------------------------------------------------------------------
+    | Approval Requests
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/approval-requests', [ApprovalRequestController::class, 'index'])
         ->name('approval-requests.index');
@@ -273,20 +264,20 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/approval-requests/{approvalRequest}/reject', [ApprovalRequestController::class, 'reject'])
         ->name('approval-requests.reject');
 
-});
+    /*
+    |--------------------------------------------------------------------------
+    | Settings
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Settings
-|--------------------------------------------------------------------------
-*/
+    Route::middleware(['settings'])->group(function () {
 
-Route::middleware(['auth', 'settings'])->group(function () {
+        Route::get('/settings', [SettingController::class, 'index'])
+            ->name('settings.index');
 
-    Route::get('/settings', [SettingController::class, 'index'])
-        ->name('settings.index');
+        Route::put('/settings', [SettingController::class, 'update'])
+            ->name('settings.update');
 
-    Route::put('/settings', [SettingController::class, 'update'])
-        ->name('settings.update');
+    });
 
 });
