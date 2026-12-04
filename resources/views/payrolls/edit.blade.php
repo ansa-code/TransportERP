@@ -1,8 +1,21 @@
 @extends('layouts.app')
-
 @section('title', 'Edit Payroll')
 
 @section('content')
+
+@php
+    $existingAdvanceAllocations = $payroll->deductionAllocations
+        ->where('deduction_type', 'advance')
+        ->keyBy('deductible_record_id');
+
+    $existingFineAllocations = $payroll->deductionAllocations
+        ->where('deduction_type', 'fine')
+        ->keyBy('deductible_record_id');
+
+    $existingVisaAllocations = $payroll->deductionAllocations
+        ->where('deduction_type', 'visa')
+        ->keyBy('deductible_record_id');
+@endphp
 
 <div class="payroll-page">
 
@@ -28,16 +41,6 @@
         </div>
     @endif
 
-    @php
-        $existingAdvanceAllocations = $payroll->deductionAllocations
-            ->where('deduction_type', 'advance')
-            ->keyBy('deductible_record_id');
-
-        $existingFineAllocations = $payroll->deductionAllocations
-            ->where('deduction_type', 'fine')
-            ->keyBy('deductible_record_id');
-    @endphp
-
     <form action="{{ route('payrolls.update', $payroll->id) }}"
           method="POST"
           id="payrollForm">
@@ -47,14 +50,12 @@
 
         {{-- PAYROLL INFORMATION --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>📋</span>
                 Payroll Information
             </div>
 
             <div class="form-grid">
-
                 <div class="form-group">
                     <label for="driver_id">
                         Driver <span>*</span>
@@ -70,6 +71,10 @@
                             </option>
                         @endforeach
                     </select>
+
+                    <small id="driverDataMessage"
+                           class="error-text"
+                           style="display:none;"></small>
 
                     @error('driver_id')
                         <small class="error-text">{{ $message }}</small>
@@ -91,20 +96,17 @@
                         <small class="error-text">{{ $message }}</small>
                     @enderror
                 </div>
-
             </div>
         </div>
 
         {{-- EARNINGS --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>💰</span>
                 Earnings
             </div>
 
             <div class="form-grid">
-
                 <div class="form-group">
                     <label for="basic_salary">
                         Basic Salary <span>*</span>
@@ -152,20 +154,17 @@
                         <small class="error-text">{{ $message }}</small>
                     @enderror
                 </div>
-
             </div>
         </div>
 
         {{-- DEDUCTIONS --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>📉</span>
                 Deductions
             </div>
 
             <div class="form-grid">
-
                 <div class="form-group">
                     <label for="visa_deduction">Visa Deduction</label>
 
@@ -174,7 +173,8 @@
                            id="visa_deduction"
                            value="{{ old('visa_deduction', $payroll->visa_deduction ?? 0) }}"
                            min="0"
-                           step="0.01">
+                           step="0.01"
+                           readonly>
 
                     @error('visa_deduction')
                         <small class="error-text">{{ $message }}</small>
@@ -243,13 +243,57 @@
                         <small class="error-text">{{ $message }}</small>
                     @enderror
                 </div>
+            </div>
+        </div>
 
+        {{-- VISA ALLOCATION --}}
+        <div class="form-card">
+            <div class="card-title">
+                <span>🛂</span>
+                Individual Visa Expense Allocation
+            </div>
+
+            <p class="section-description">
+                Select approved Visa expenses to deduct from this driver's salary.
+                Existing allocations for this payroll will be shown as selected.
+            </p>
+
+            <div id="visaAllocationMessage" class="allocation-message">
+                Loading Visa expenses...
+            </div>
+
+            <div class="allocation-table-wrapper">
+                <table class="allocation-table" id="visaTable">
+                    <thead>
+                        <tr>
+                            <th>Select</th>
+                            <th>Expense No.</th>
+                            <th>Date</th>
+                            <th>Expense Type</th>
+                            <th>Original Amount</th>
+                            <th>Remaining Amount</th>
+                            <th>Deduct Amount</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="visaAllocationBody">
+                        <tr>
+                            <td colspan="7" style="text-align:center;">
+                                Loading Visa expenses...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="allocation-total">
+                Selected Visa Deduction:
+                <strong id="visaAllocationTotal">0.00</strong>
             </div>
         </div>
 
         {{-- ADVANCE ALLOCATION --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>💵</span>
                 Individual Salary Advance Allocation
@@ -266,7 +310,6 @@
 
             <div class="allocation-table-wrapper">
                 <table class="allocation-table">
-
                     <thead>
                         <tr>
                             <th>Select</th>
@@ -280,9 +323,9 @@
 
                     <tbody>
                         @foreach ($advances as $advance)
-
                             @php
-                                $existingAllocation = $existingAdvanceAllocations->get($advance->id);
+                                $existingAllocation =
+                                    $existingAdvanceAllocations->get($advance->id);
 
                                 $isSelected = $existingAllocation !== null;
 
@@ -308,13 +351,9 @@
                                         : '-' }}
                                 </td>
 
-                                <td>
-                                    {{ number_format((float) $advance->amount, 2) }}
-                                </td>
+                                <td>{{ number_format((float) $advance->amount, 2) }}</td>
 
-                                <td>
-                                    {{ number_format($availableAmount, 2) }}
-                                </td>
+                                <td>{{ number_format($availableAmount, 2) }}</td>
 
                                 <td>
                                     <input type="number"
@@ -328,12 +367,9 @@
                                            placeholder="0.00"
                                            {{ $isSelected ? '' : 'disabled' }}>
                                 </td>
-
                             </tr>
-
                         @endforeach
                     </tbody>
-
                 </table>
             </div>
 
@@ -341,12 +377,10 @@
                 Selected Advance Deduction:
                 <strong id="advanceAllocationTotal">0.00</strong>
             </div>
-
         </div>
 
         {{-- FINE ALLOCATION --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>🚧</span>
                 Individual Fine Allocation
@@ -363,7 +397,6 @@
 
             <div class="allocation-table-wrapper">
                 <table class="allocation-table">
-
                     <thead>
                         <tr>
                             <th>Select</th>
@@ -377,9 +410,9 @@
 
                     <tbody>
                         @foreach ($fines as $fine)
-
                             @php
-                                $existingAllocation = $existingFineAllocations->get($fine->id);
+                                $existingAllocation =
+                                    $existingFineAllocations->get($fine->id);
 
                                 $alreadyAllocated = (float) $fine
                                     ->deductionAllocations()
@@ -413,13 +446,9 @@
                                         : '-' }}
                                 </td>
 
-                                <td>
-                                    {{ number_format((float) $fine->amount, 2) }}
-                                </td>
+                                <td>{{ number_format((float) $fine->amount, 2) }}</td>
 
-                                <td>
-                                    {{ number_format($availableAmount, 2) }}
-                                </td>
+                                <td>{{ number_format($availableAmount, 2) }}</td>
 
                                 <td>
                                     <input type="number"
@@ -433,12 +462,9 @@
                                            placeholder="0.00"
                                            {{ $isSelected ? '' : 'disabled' }}>
                                 </td>
-
                             </tr>
-
                         @endforeach
                     </tbody>
-
                 </table>
             </div>
 
@@ -446,19 +472,15 @@
                 Selected Fine Deduction:
                 <strong id="fineAllocationTotal">0.00</strong>
             </div>
-
         </div>
-
         {{-- SALARY CALCULATION --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>🧮</span>
                 Salary Calculation
             </div>
 
             <div class="salary-summary">
-
                 <div class="summary-box">
                     <span>Gross Salary</span>
                     <strong id="gross_salary">0.00</strong>
@@ -473,7 +495,6 @@
                     <span>Net Salary</span>
                     <strong id="net_salary_display">0.00</strong>
                 </div>
-
             </div>
 
             <input type="hidden"
@@ -484,14 +505,12 @@
 
         {{-- PAYMENT --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>💳</span>
                 Payment
             </div>
 
             <div class="form-grid">
-
                 <div class="form-group">
                     <label for="payment_status">
                         Payment Status <span>*</span>
@@ -548,18 +567,16 @@
                         <small class="error-text">{{ $message }}</small>
                     @enderror
                 </div>
-
             </div>
 
             <div class="payment-notice" id="paymentNotice">
-                Existing allocations are restored and recalculated when payroll is updated.
+                Existing Visa, advance and fine allocations are restored
+                and recalculated when payroll is updated.
             </div>
-
         </div>
 
         {{-- NOTES --}}
         <div class="form-card">
-
             <div class="card-title">
                 <span>📝</span>
                 Notes
@@ -577,12 +594,10 @@
                     <small class="error-text">{{ $message }}</small>
                 @enderror
             </div>
-
         </div>
 
         {{-- FORM ACTIONS --}}
         <div class="form-actions">
-
             <a href="{{ route('payrolls.index') }}"
                class="btn btn-secondary">
                 Cancel
@@ -592,11 +607,9 @@
                     class="btn btn-primary">
                 💾 Update Payroll
             </button>
-
         </div>
 
     </form>
-
 </div>
 
 <style>
@@ -668,7 +681,7 @@
         border-radius: 14px;
         padding: 22px;
         margin-bottom: 18px;
-        box-shadow: 0 4px 14px rgba(16, 29, 66, 0.05);
+        box-shadow: 0 4px 14px rgba(16, 29, 66, .05);
     }
 
     .card-title {
@@ -950,7 +963,6 @@
         }
     }
 </style>
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -959,29 +971,49 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const advanceDeduction = document.getElementById('advance_deduction');
     const fineDeduction = document.getElementById('fine_deduction');
+    const visaDeduction = document.getElementById('visa_deduction');
 
-    const oldAdvanceAllocations = @json(old('advance_allocations', []));
-    const oldFineAllocations = @json(old('fine_allocations', []));
+    const driverDataMessage = document.getElementById('driverDataMessage');
+
+    const visaAllocationBody = document.getElementById('visaAllocationBody');
+    const visaAllocationMessage = document.getElementById('visaAllocationMessage');
+
+    const originalDriverId = String(driverSelect.value);
+    const payrollId = @json($payroll->id);
+
+    const employeeDataUrl = @json(
+        route('payrolls.employee-data', ['driver' => '__DRIVER__'])
+    );
+
+    let employeeRequestNumber = 0;
+
+    /*
+    |--------------------------------------------------------------------------
+    | HELPER FUNCTIONS
+    |--------------------------------------------------------------------------
+    */
+
+    function getAmount(id) {
+        return parseFloat(document.getElementById(id)?.value) || 0;
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, function (character) {
+            return {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            }[character];
+        });
+    }
 
     /*
     |--------------------------------------------------------------------------
     | SALARY CALCULATION
     |--------------------------------------------------------------------------
     */
-
-    const salaryFields = [
-        'basic_salary',
-        'allowance',
-        'overtime',
-        'visa_deduction',
-        'fine_deduction',
-        'advance_deduction',
-        'other_deduction'
-    ];
-
-    function getAmount(id) {
-        return parseFloat(document.getElementById(id)?.value) || 0;
-    }
 
     function calculateSalary() {
 
@@ -1011,8 +1043,14 @@ document.addEventListener('DOMContentLoaded', function () {
             net.toFixed(2);
     }
 
-    salaryFields.forEach(function (id) {
-        document.getElementById(id)?.addEventListener(
+    [
+        'basic_salary',
+        'allowance',
+        'overtime',
+        'other_deduction'
+    ].forEach(function (id) {
+
+        document.getElementById(id).addEventListener(
             'input',
             calculateSalary
         );
@@ -1020,64 +1058,312 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /*
     |--------------------------------------------------------------------------
-    | ALLOCATION INPUT NAMES
+    | OTHER DEDUCTION REASON
     |--------------------------------------------------------------------------
     */
 
-    function configureAllocation(type) {
+    function toggleOtherReason() {
 
-        const isAdvance = type === 'advance';
+        document.getElementById('other_deduction_reason').required =
+            getAmount('other_deduction') > 0;
+    }
 
-        const checkboxClass = isAdvance
-            ? '.advance-checkbox'
-            : '.fine-checkbox';
+    document.getElementById('other_deduction').addEventListener(
+        'input',
+        toggleOtherReason
+    );
 
-        const amountClass = isAdvance
-            ? '.advance-amount'
-            : '.fine-amount';
+    /*
+    |--------------------------------------------------------------------------
+    | VISA ALLOCATION INPUT SETUP
+    |--------------------------------------------------------------------------
+    */
+
+    function setupVisaRow(row, expense, existingAllocation = 0) {
+
+        const id = Number(expense.id);
+
+        const originalAmount = Number(expense.amount || 0);
+
+        const remainingAmount = Number(expense.remaining_amount || 0);
+
+        const allocatedAmount = Number(existingAllocation || 0);
+
+        // Current payroll's allocation is added back to the available amount.
+        const availableAmount = remainingAmount;
+
+        const checkbox = row.querySelector('.visa-checkbox');
+        const input = row.querySelector('.visa-amount');
+
+        const isPaid = paymentStatus.value === 'Paid';
+        const isSelected = allocatedAmount > 0;
+
+        checkbox.checked = isSelected;
+        checkbox.disabled = !isPaid;
+
+        input.value = isSelected ? allocatedAmount.toFixed(2) : '';
+        input.disabled = !(isPaid && isSelected);
+
+        input.max = availableAmount.toFixed(2);
+        input.dataset.remaining = availableAmount.toFixed(2);
+
+        if (isPaid && isSelected) {
+
+            checkbox.name = `visa_allocations[${id}][id]`;
+            checkbox.value = id;
+
+            input.name = `visa_allocations[${id}][amount]`;
+
+        } else {
+
+            checkbox.removeAttribute('name');
+            input.removeAttribute('name');
+        }
+
+        checkbox.addEventListener('change', function () {
+
+            const selected = checkbox.checked &&
+                paymentStatus.value === 'Paid';
+
+            input.disabled = !selected;
+
+            if (selected) {
+
+                checkbox.name = `visa_allocations[${id}][id]`;
+                checkbox.value = id;
+
+                input.name = `visa_allocations[${id}][amount]`;
+
+            } else {
+
+                input.value = '';
+
+                checkbox.removeAttribute('name');
+                input.removeAttribute('name');
+            }
+
+            updateAllocationTotals();
+        });
+
+        input.addEventListener('input', function () {
+
+            input.setCustomValidity('');
+
+            updateAllocationTotals();
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RENDER VISA EXPENSES
+    |--------------------------------------------------------------------------
+    */
+
+    function renderVisaExpenses(expenses) {
+
+        visaAllocationBody.innerHTML = '';
+
+        if (!Array.isArray(expenses) || expenses.length === 0) {
+
+            visaAllocationBody.innerHTML = `
+                <tr>
+                    <td colspan="7" style="text-align:center;">
+                        No eligible Visa expenses found.
+                    </td>
+                </tr>
+            `;
+
+            visaAllocationMessage.textContent =
+                'No approved and unpaid Visa expenses available for salary recovery.';
+
+            updateAllocationTotals();
+
+            return;
+        }
+
+        expenses.forEach(function (expense) {
+
+            const id = Number(expense.id);
+
+            const originalAmount = Number(expense.amount || 0);
+
+            const remainingAmount = Number(expense.remaining_amount || 0);
+
+            const allocatedAmount = Number(expense.allocated_amount || 0);
+
+            const availableAmount = remainingAmount;
+
+            const expenseDate = expense.expense_date || '-';
+
+            const expenseType = Array.isArray(expense.expense_type)
+                ? expense.expense_type.join(', ')
+                : (expense.expense_type || '-');
+
+            const row = document.createElement('tr');
+
+            row.className = 'visa-row';
+
+            row.dataset.id = id;
+
+            row.innerHTML = `
+                <td>
+                    <input type="checkbox"
+                           class="allocation-checkbox visa-checkbox"
+                           data-id="${id}">
+                </td>
+
+                <td>${escapeHtml(expense.expense_no || '-')}</td>
+
+                <td>${escapeHtml(expenseDate)}</td>
+
+                <td>${escapeHtml(expenseType)}</td>
+
+                <td>${originalAmount.toFixed(2)}</td>
+
+                <td>${availableAmount.toFixed(2)}</td>
+
+                <td>
+                    <input type="number"
+                           class="allocation-amount visa-amount"
+                           data-id="${id}"
+                           data-remaining="${availableAmount.toFixed(2)}"
+                           min="0.01"
+                           max="${availableAmount.toFixed(2)}"
+                           step="0.01"
+                           placeholder="0.00"
+                           disabled>
+                </td>
+            `;
+
+            visaAllocationBody.appendChild(row);
+
+            setupVisaRow(row, expense, allocatedAmount);
+        });
+
+        visaAllocationMessage.textContent =
+            'Select the Visa expenses you want to deduct from this salary.';
+
+        updateAllocationTotals();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RESET VISA ALLOCATIONS
+    |--------------------------------------------------------------------------
+    */
+
+    function resetVisaAllocations(message) {
+
+        visaAllocationBody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align:center;">
+                    ${escapeHtml(message)}
+                </td>
+            </tr>
+        `;
+
+        visaAllocationMessage.textContent = message;
+
+        visaDeduction.value = '0.00';
+
+        document.getElementById('visaAllocationTotal').textContent =
+            '0.00';
+
+        calculateSalary();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ADVANCE AND FINE ALLOCATION INPUTS
+    |--------------------------------------------------------------------------
+    */
+
+    function setupExistingAllocations() {
+
+        document.querySelectorAll('.advance-checkbox, .fine-checkbox')
+            .forEach(function (checkbox) {
+
+                const row = checkbox.closest('tr');
+
+                const input = row.querySelector('.allocation-amount');
+
+                const isAdvance = checkbox.classList.contains('advance-checkbox');
+
+                const prefix = isAdvance
+                    ? 'advance_allocations'
+                    : 'fine_allocations';
+
+                const id = checkbox.dataset.id;
+
+                checkbox.addEventListener('change', function () {
+
+                    const selected =
+                        checkbox.checked &&
+                        paymentStatus.value === 'Paid';
+
+                    input.disabled = !selected;
+
+                    if (selected) {
+
+                        checkbox.name = `${prefix}[${id}][id]`;
+                        checkbox.value = id;
+
+                        input.name = `${prefix}[${id}][amount]`;
+
+                    } else {
+
+                        input.value = '';
+
+                        checkbox.removeAttribute('name');
+                        input.removeAttribute('name');
+                    }
+
+                    updateAllocationTotals();
+                });
+
+                input.addEventListener('input', function () {
+                    input.setCustomValidity('');
+                    updateAllocationTotals();
+                });
+
+                updateExistingAllocationInput(checkbox);
+            });
+    }
+
+    function updateExistingAllocationInput(checkbox) {
+
+        const row = checkbox.closest('tr');
+
+        const input = row.querySelector('.allocation-amount');
+
+        const isAdvance = checkbox.classList.contains('advance-checkbox');
 
         const prefix = isAdvance
             ? 'advance_allocations'
             : 'fine_allocations';
 
-        document.querySelectorAll(checkboxClass).forEach(function (checkbox) {
+        const id = checkbox.dataset.id;
 
-            const row = checkbox.closest('tr');
-            const amountInput = row.querySelector(amountClass);
-            const id = checkbox.dataset.id;
+        const selected =
+            checkbox.checked &&
+            paymentStatus.value === 'Paid';
 
-            function updateInput() {
+        checkbox.disabled = paymentStatus.value !== 'Paid';
 
-                const selected =
-                    checkbox.checked &&
-                    paymentStatus.value === 'Paid';
+        input.disabled = !selected;
 
-                amountInput.disabled = !selected;
+        if (selected) {
 
-                if (selected) {
-                    checkbox.name = prefix + '[' + id + '][id]';
-                    checkbox.value = id;
+            checkbox.name = `${prefix}[${id}][id]`;
+            checkbox.value = id;
 
-                    amountInput.name =
-                        prefix + '[' + id + '][amount]';
-                } else {
-                    checkbox.removeAttribute('name');
-                    amountInput.removeAttribute('name');
-                }
-            }
+            input.name = `${prefix}[${id}][amount]`;
 
-            checkbox.addEventListener('change', function () {
-                updateInput();
-                updateAllocationTotals();
-            });
+        } else {
 
-            amountInput.addEventListener(
-                'input',
-                updateAllocationTotals
-            );
-
-            updateInput();
-        });
+            checkbox.removeAttribute('name');
+            input.removeAttribute('name');
+        }
     }
 
     /*
@@ -1088,38 +1374,276 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function filterDriverRecords() {
 
-        const selectedDriver = driverSelect.value;
+        const driverId = driverSelect.value;
 
         document.querySelectorAll('.advance-row').forEach(function (row) {
 
-            const matches =
-                row.dataset.driver === selectedDriver;
+            const matches = driverId !== '' &&
+                row.dataset.driver === driverId;
 
             row.style.display = matches ? '' : 'none';
         });
 
         document.querySelectorAll('.fine-row').forEach(function (row) {
 
-            const matches =
-                row.dataset.driver === selectedDriver;
+            const matches = driverId !== '' &&
+                row.dataset.driver === driverId;
 
             row.style.display = matches ? '' : 'none';
         });
 
         document.getElementById('advanceAllocationMessage').textContent =
-            selectedDriver
+            driverId
                 ? 'Select the advances you want to deduct.'
                 : 'Please select a driver first.';
 
         document.getElementById('fineAllocationMessage').textContent =
-            selectedDriver
+            driverId
                 ? 'Select the fines you want to deduct.'
                 : 'Please select a driver first.';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CLEAR OLD EMPLOYEE ALLOCATIONS
+    |--------------------------------------------------------------------------
+    */
+
+    function clearEmployeeAllocations() {
+
+        document.querySelectorAll('.advance-checkbox, .fine-checkbox')
+            .forEach(function (checkbox) {
+
+                checkbox.checked = false;
+
+                const input = checkbox
+                    .closest('tr')
+                    .querySelector('.allocation-amount');
+
+                input.value = '';
+
+                updateExistingAllocationInput(checkbox);
+            });
+
+        resetVisaAllocations('Loading Visa expenses for selected driver.');
 
         updateAllocationTotals();
     }
 
-    driverSelect.addEventListener('change', filterDriverRecords);
+    /*
+    |--------------------------------------------------------------------------
+    | RESET EMPLOYEE SALARY FIELDS
+    |--------------------------------------------------------------------------
+    */
+
+    function resetEmployeeFields() {
+
+        document.getElementById('basic_salary').value = '0';
+        document.getElementById('allowance').value = '0';
+        document.getElementById('overtime').value = '0';
+
+        visaDeduction.value = '0';
+        fineDeduction.value = '0';
+        advanceDeduction.value = '0';
+
+        document.getElementById('other_deduction').value = '0';
+
+        document.getElementById('other_deduction_reason').value = '';
+
+        toggleOtherReason();
+        calculateSalary();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FETCH EMPLOYEE PAYROLL DATA
+    |--------------------------------------------------------------------------
+    */
+
+    async function fetchEmployeePayrollData(driverId, initialLoad = false) {
+
+        const currentRequest = ++employeeRequestNumber;
+
+        if (!driverId) {
+
+            driverDataMessage.style.display = 'none';
+
+            resetVisaAllocations('Please select a driver first.');
+
+            return;
+        }
+
+        driverDataMessage.style.display = 'block';
+        driverDataMessage.style.color = '#667085';
+        driverDataMessage.textContent = 'Loading employee salary details...';
+
+        visaAllocationMessage.textContent =
+            'Loading approved Visa expenses...';
+
+        try {
+
+            const url = new URL(
+                employeeDataUrl.replace(
+                    '__DRIVER__',
+                    encodeURIComponent(driverId)
+                ),
+                window.location.origin
+            );
+
+            /*
+             * Current payroll ID is sent only when loading the
+             * original payroll employee. This lets the API return
+             * this payroll's existing Visa allocations.
+             */
+
+            if (
+                initialLoad &&
+                String(driverId) === originalDriverId
+            ) {
+                url.searchParams.set('payroll_id', payrollId);
+            }
+
+            const response = await fetch(url.toString(), {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            const data = await response.json();
+
+            if (currentRequest !== employeeRequestNumber) {
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || 'Unable to load employee payroll data.'
+                );
+            }
+
+            if (
+                data.driver_id !== undefined &&
+                String(data.driver_id) !== String(driverId)
+            ) {
+                throw new Error('Employee data mismatch.');
+            }
+
+            /*
+             * During initial page load, preserve the payroll's saved
+             * earnings and deductions. Only load its Visa allocations.
+             *
+             * When the employee changes, load the new driver's data.
+             */
+
+            if (!initialLoad) {
+
+                document.getElementById('basic_salary').value =
+                    Number(data.basic_salary || 0).toFixed(2);
+
+                document.getElementById('allowance').value =
+                    Number(data.allowance || 0).toFixed(2);
+
+                document.getElementById('overtime').value =
+                    Number(data.overtime || 0).toFixed(2);
+
+                document.getElementById('other_deduction').value =
+                    Number(data.other_deduction || 0).toFixed(2);
+
+                document.getElementById('other_deduction_reason').value =
+                    data.other_deduction_reason || '';
+
+                visaDeduction.value = '0.00';
+                fineDeduction.value = '0.00';
+                advanceDeduction.value = '0.00';
+
+                toggleOtherReason();
+            }
+
+            renderVisaExpenses(data.visa_expenses || []);
+
+            driverDataMessage.style.color = '#198754';
+            driverDataMessage.textContent =
+                'Employee salary details loaded successfully.';
+
+            calculateSalary();
+            updateAllocationTotals();
+
+        } catch (error) {
+
+            if (currentRequest !== employeeRequestNumber) {
+                return;
+            }
+
+            resetVisaAllocations('Unable to load Visa expenses.');
+
+            driverDataMessage.style.color = '#dc3545';
+            driverDataMessage.textContent =
+                error.message || 'Unable to load employee payroll data.';
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE ALLOCATION TOTALS
+    |--------------------------------------------------------------------------
+    */
+
+    function updateAllocationTotals() {
+
+        let visaTotal = 0;
+        let advanceTotal = 0;
+        let fineTotal = 0;
+
+        document.querySelectorAll('.visa-checkbox:checked').forEach(function (checkbox) {
+
+            const input = checkbox
+                .closest('tr')
+                .querySelector('.visa-amount');
+
+            if (!input.disabled) {
+                visaTotal += parseFloat(input.value) || 0;
+            }
+        });
+
+        document.querySelectorAll('.advance-checkbox:checked').forEach(function (checkbox) {
+
+            const input = checkbox
+                .closest('tr')
+                .querySelector('.advance-amount');
+
+            if (!input.disabled) {
+                advanceTotal += parseFloat(input.value) || 0;
+            }
+        });
+
+        document.querySelectorAll('.fine-checkbox:checked').forEach(function (checkbox) {
+
+            const input = checkbox
+                .closest('tr')
+                .querySelector('.fine-amount');
+
+            if (!input.disabled) {
+                fineTotal += parseFloat(input.value) || 0;
+            }
+        });
+
+        visaDeduction.value = visaTotal.toFixed(2);
+        advanceDeduction.value = advanceTotal.toFixed(2);
+        fineDeduction.value = fineTotal.toFixed(2);
+
+        document.getElementById('visaAllocationTotal').textContent =
+           visaTotal.toFixed(2);
+
+        document.getElementById('advanceAllocationTotal').textContent =
+            advanceTotal.toFixed(2);
+
+        document.getElementById('fineAllocationTotal').textContent =
+            fineTotal.toFixed(2);
+
+        calculateSalary();
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1138,31 +1662,42 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('paid_date').required = isPaid;
         document.getElementById('paid_reference').required = isPaid;
 
-        document.querySelectorAll('.allocation-checkbox').forEach(function (checkbox) {
+        document.querySelectorAll('.advance-checkbox, .fine-checkbox')
+            .forEach(function (checkbox) {
+                updateExistingAllocationInput(checkbox);
+            });
 
-            const row = checkbox.closest('tr');
+        document.querySelectorAll('.visa-checkbox').forEach(function (checkbox) {
 
-            const amountInput = row.querySelector('.allocation-amount');
+            const input = checkbox
+                .closest('tr')
+                .querySelector('.visa-amount');
+
+            checkbox.disabled = !isPaid;
+
+            input.disabled = !isPaid || !checkbox.checked;
 
             if (!isPaid) {
-                checkbox.disabled = true;
-                amountInput.disabled = true;
+
+                checkbox.checked = false;
+
                 checkbox.removeAttribute('name');
-                amountInput.removeAttribute('name');
-            } else {
-                checkbox.disabled = false;
+                input.removeAttribute('name');
+                input.value = '';
+            } else if (checkbox.checked) {
+
+                const id = checkbox.dataset.id;
+
+                checkbox.name = `visa_allocations[${id}][id]`;
+                checkbox.value = id;
+
+                input.name = `visa_allocations[${id}][amount]`;
             }
         });
 
-        if (isPaid) {
-            configureAllocation('advance');
-            configureAllocation('fine');
-        }
-
-        document.getElementById('paymentNotice').textContent =
-            isPaid
-                ? 'Selected allocations will be applied when payroll is updated.'
-                : 'Advance and fine allocations are applied only when payroll is Paid.';
+        document.getElementById('paymentNotice').textContent = isPaid
+            ? 'Selected Visa, advance and fine allocations will be applied when payroll is updated.'
+            : 'Select Paid status to enable Visa, advance and fine allocations.';
 
         updateAllocationTotals();
     }
@@ -1171,84 +1706,101 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /*
     |--------------------------------------------------------------------------
-    | ALLOCATION TOTALS
+    | EMPLOYEE CHANGE
     |--------------------------------------------------------------------------
     */
 
-    function updateAllocationTotals() {
+    driverSelect.addEventListener('change', function () {
 
-        let advanceTotal = 0;
-        let fineTotal = 0;
+        // Invalidate any previous request.
+        employeeRequestNumber++;
 
-        document.querySelectorAll('.advance-checkbox:checked').forEach(function (checkbox) {
+        resetEmployeeFields();
 
-            const input = checkbox.closest('tr').querySelector('.advance-amount');
+        clearEmployeeAllocations();
 
-            if (!input.disabled) {
-                advanceTotal += parseFloat(input.value) || 0;
-            }
-        });
+        filterDriverRecords();
 
-        document.querySelectorAll('.fine-checkbox:checked').forEach(function (checkbox) {
-
-            const input = checkbox.closest('tr').querySelector('.fine-amount');
-
-            if (!input.disabled) {
-                fineTotal += parseFloat(input.value) || 0;
-            }
-        });
-
-        advanceDeduction.value = advanceTotal.toFixed(2);
-        fineDeduction.value = fineTotal.toFixed(2);
-
-        document.getElementById('advanceAllocationTotal').textContent =
-            advanceTotal.toFixed(2);
-
-        document.getElementById('fineAllocationTotal').textContent =
-            fineTotal.toFixed(2);
-
-        calculateSalary();
-    }
+        fetchEmployeePayrollData(this.value, false);
+    });
 
     /*
     |--------------------------------------------------------------------------
-    | OTHER DEDUCTION REASON
+    | FORM VALIDATION
     |--------------------------------------------------------------------------
     */
 
-    function toggleOtherReason() {
+    document.getElementById('payrollForm').addEventListener('submit', function (event) {
 
-        const otherAmount = getAmount('other_deduction');
+        let invalidInput = null;
 
-        document.getElementById('other_deduction_reason').required =
-            otherAmount > 0;
+        document.querySelectorAll('.allocation-checkbox:checked').forEach(function (checkbox) {
+
+            const input = checkbox
+                .closest('tr')
+                .querySelector('.allocation-amount');
+
+            const enteredAmount = parseFloat(input.value) || 0;
+
+            const remainingAmount = parseFloat(input.dataset.remaining) || 0;
+
+            if (
+                !input.disabled &&
+                (
+                    enteredAmount <= 0 ||
+                    enteredAmount > remainingAmount
+                )
+            ) {
+
+                input.setCustomValidity(
+                    'Enter an amount greater than zero and not exceeding the remaining amount.'
+                );
+
+                invalidInput = invalidInput || input;
+
+            } else {
+
+                input.setCustomValidity('');
+            }
+        });
+
+        if (invalidInput) {
+
+            event.preventDefault();
+
+            invalidInput.reportValidity();
+        }
+    });
+
+    document.querySelectorAll('.allocation-amount').forEach(function (input) {
+
+        input.addEventListener('input', function () {
+            input.setCustomValidity('');
+        });
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | INITIALIZE
+    |--------------------------------------------------------------------------
+    */
+
+    setupExistingAllocations();
+
+    filterDriverRecords();
+
+    togglePaymentFields();
+
+    toggleOtherReason();
+
+    calculateSalary();
+
+    // Load Visa expenses without overwriting existing payroll values.
+    if (driverSelect.value) {
+        fetchEmployeePayrollData(driverSelect.value, true);
     }
 
-    document.getElementById('other_deduction').addEventListener(
-        'input',
-        toggleOtherReason
-  );
-
-  /*
-
-|------------------------------------------------
-
-  | INITIALIZE
-
-|------------------------------------------------
-
-  */
-
-  configureAllocation('advance');
-  configureAllocation('fine');
-
-  filterDriverRecords();
-  togglePaymentFields();
-  toggleOtherReason();
-  calculateSalary();
-
 });
-
 </script>
 
 @endsection

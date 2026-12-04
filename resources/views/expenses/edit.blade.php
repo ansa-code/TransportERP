@@ -28,6 +28,10 @@
     }
 
     $insuranceForValue = old('insurance_for', $expense->insurance_for);
+    $salaryRecoveryValue = old(
+        'salary_recovery_approved',
+        $expense->salary_recovery_approved ? '1' : '0'
+    );
 @endphp
 
 <style>
@@ -323,6 +327,23 @@
         color: #1d4ed8;
     }
 
+    .salary-recovery-option {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 10px;
+        color: #374151;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    .salary-recovery-option input {
+        width: 17px;
+        height: 17px;
+        accent-color: #2563eb;
+        cursor: pointer;
+    }
+
     .action-row {
         display: flex;
         justify-content: flex-end;
@@ -509,14 +530,8 @@
                         </label>
 
                         <div class="expense-type-box">
-                            <div
-                                class="expense-type-select"
-                                id="expenseTypeSelect"
-                            >
-                                <div
-                                    class="selected-types"
-                                    id="selectedTypes"
-                                ></div>
+                            <div class="expense-type-select" id="expenseTypeSelect">
+                                <div class="selected-types" id="selectedTypes"></div>
                             </div>
 
                             <div
@@ -545,20 +560,14 @@
                             class="form-control"
                         >
                             <option value="">Select Insurance For</option>
-
                             <option
                                 value="Vehicle"
                                 {{ $insuranceForValue === 'Vehicle' ? 'selected' : '' }}
-                            >
-                                Vehicle
-                            </option>
-
+                            >Vehicle</option>
                             <option
                                 value="Driver/Staff"
                                 {{ $insuranceForValue === 'Driver/Staff' ? 'selected' : '' }}
-                            >
-                                Driver/Staff
-                            </option>
+                            >Driver/Staff</option>
                         </select>
                     </div>
 
@@ -572,11 +581,7 @@
                             >*</span>
                         </label>
 
-                        <select
-                            name="vehicle_id"
-                            id="vehicle_id"
-                            class="form-control"
-                        >
+                        <select name="vehicle_id" id="vehicle_id" class="form-control">
                             <option value="">Select Vehicle</option>
 
                             @foreach($vehicles as $vehicle)
@@ -604,11 +609,7 @@
                             >*</span>
                         </label>
 
-                        <select
-                            name="driver_id"
-                            id="driver_id"
-                            class="form-control"
-                        >
+                        <select name="driver_id" id="driver_id" class="form-control">
                             <option value="">Select Driver</option>
 
                             @foreach($drivers as $driver)
@@ -690,7 +691,8 @@
                     </div>
 
                 </div>
-                {{-- COST BREAKDOWN --}}
+            </div>
+            {{-- COST BREAKDOWN --}}
             <div class="form-section">
                 <h2 class="section-title">Cost Breakdown</h2>
                 <p class="section-subtitle">
@@ -823,6 +825,7 @@
                             value="{{ old('payment_method_reference', $expense->payment_method_reference) }}"
                             placeholder="e.g. Bank Transfer / Ref #"
                         >
+
                         <div class="help-text">
                             Required when Payment Status is Paid.
                         </div>
@@ -856,6 +859,41 @@
 
                         <div class="help-text">
                             Yes means the expense may be recovered from the client.
+                        </div>
+                    </div>
+
+                    {{-- EMPLOYEE SALARY RECOVERY --}}
+                    <div
+                        class="form-group"
+                        id="salaryRecoveryGroup"
+                        style="display: none;"
+                    >
+                        <label class="form-label">
+                            Employee Salary Recovery
+                        </label>
+
+                        <input
+                            type="hidden"
+                            name="salary_recovery_approved"
+                            value="0"
+                        >
+
+                        <label class="salary-recovery-option">
+                            <input
+                                type="checkbox"
+                                name="salary_recovery_approved"
+                                id="salary_recovery_approved"
+                                value="1"
+                                {{ (string) $salaryRecoveryValue === '1' ? 'checked' : '' }}
+                            >
+
+                            <span>
+                                Recover this Visa expense from employee salary
+                            </span>
+                        </label>
+
+                        <div class="help-text">
+                            Select only when employee salary recovery has been explicitly approved.
                         </div>
                     </div>
 
@@ -942,6 +980,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const vehicleRequiredStar = document.getElementById('vehicleRequiredStar');
     const driverRequiredStar = document.getElementById('driverRequiredStar');
+
+    const salaryRecoveryGroup = document.getElementById('salaryRecoveryGroup');
+    const salaryRecoveryCheckbox = document.getElementById('salary_recovery_approved');
 
     const partsCost = document.getElementById('parts_cost');
     const labourCost = document.getElementById('labour_cost');
@@ -1032,7 +1073,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /*
-     * Category-specific Vehicle, Driver and Insurance rules.
+     * Category-specific Vehicle, Driver, Insurance
+     * and Salary Recovery rules.
      */
     function updateCategoryFields() {
 
@@ -1049,6 +1091,18 @@ document.addEventListener('DOMContentLoaded', function () {
         vehicleGroup.style.display = '';
         driverGroup.style.display = '';
         insuranceForGroup.style.display = 'none';
+
+        /*
+         * Show salary recovery only for Visa expenses.
+         * Do not reset the checkbox on initial page load
+         * when the saved category is already Visa.
+         */
+        salaryRecoveryGroup.style.display =
+            category === 'Visa' ? '' : 'none';
+
+        if (category !== 'Visa') {
+            salaryRecoveryCheckbox.checked = false;
+        }
 
         if (category === 'Fuel') {
 

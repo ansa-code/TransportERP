@@ -6,6 +6,7 @@ use App\Models\Payroll;
 use App\Models\Driver;
 use App\Models\DriverAdvance;
 use App\Models\TrafficFine;
+use App\Models\Expense;
 use App\Models\PayrollDeductionAllocation;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
@@ -92,6 +93,101 @@ class PayrollController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | EMPLOYEE PAYROLL DATA
+    |--------------------------------------------------------------------------
+    */
+
+    public function employeePayrollData(Request $request, Driver $driver)
+    {
+        if ($driver->status !== 'Active') {
+            return response()->json([
+                'message' => 'Selected employee is not active.',
+            ], 422);
+        }
+
+        $currentPayrollId = $request->query('payroll_id');
+
+        if ($currentPayrollId) {
+            $currentPayroll = Payroll::findOrFail($currentPayrollId);
+
+            if ((int) $currentPayroll->driver_id !== (int) $driver->id) {
+                return response()->json([
+                    'message' => 'Payroll does not belong to the selected employee.',
+                ], 422);
+            }
+        }
+
+        $visaExpenses = Expense::query()
+            ->where('driver_id', $driver->id)
+            ->where('category', 'Visa')
+            ->where('payment_status', 'Paid')
+            ->where('salary_recovery_approved', true)
+            ->orderBy('expense_date')
+            ->get([
+                'id',
+                'expense_no',
+                'expense_date',
+                'expense_type',
+                'amount',
+                'remarks',
+            ])
+            ->map(function ($expense) use ($currentPayrollId) {
+
+                $allocatedByOtherPayrolls = (float)
+                    PayrollDeductionAllocation::where('deduction_type', 'visa')
+                        ->where('deductible_record_id', $expense->id)
+                        ->when($currentPayrollId, function ($query) use ($currentPayrollId) {
+                            $query->where('payroll_id', '!=', $currentPayrollId);
+                        })
+                        ->sum('amount');
+
+                $currentPayrollAllocation = $currentPayrollId
+                    ? (float) PayrollDeductionAllocation::where('deduction_type', 'visa')
+                        ->where('deductible_record_id', $expense->id)
+                        ->where('payroll_id', $currentPayrollId)
+                        ->sum('amount')
+                    : 0;
+
+                $remainingAmount = max(
+                    0,
+                    round(
+                        (float) $expense->amount - $allocatedByOtherPayrolls,
+                        2
+                    )
+                );
+
+                return [
+                    'id' => $expense->id,
+                    'expense_no' => $expense->expense_no,
+                    'expense_date' => optional($expense->expense_date)->format('Y-m-d'),
+                    'expense_type' => $expense->expense_type,
+                    'amount' => (float) $expense->amount,
+                    'remarks' => $expense->remarks,
+                    'remaining_amount' => $remainingAmount,
+                    'allocated_amount' => $currentPayrollAllocation,
+                ];
+            })
+            ->filter(function ($expense) {
+                return $expense['remaining_amount'] > 0;
+            })
+            ->values();
+
+        return response()->json([
+            'driver_id' => $driver->id,
+            'basic_salary' => (float) ($driver->basic_salary ?? 0),
+            'allowance' => 0,
+            'overtime' => 0,
+            'visa_deduction' => 0,
+            'fine_deduction' => 0,
+            'advance_deduction' => 0,
+            'other_deduction' => 0,
+            'other_deduction_reason' => '',
+            'visa_expenses' => $visaExpenses,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | STORE
     |--------------------------------------------------------------------------
     */
@@ -110,11 +206,13 @@ class PayrollController extends Controller
 
         $advanceAllocations = $validated['advance_allocations'] ?? [];
         $fineAllocations = $validated['fine_allocations'] ?? [];
+        $visaAllocations = $validated['visa_allocations'] ?? [];
 
         $this->validateAllocationTotals(
             $validated,
             $advanceAllocations,
-            $fineAllocations
+            $fineAllocations,
+            $visaAllocations
         );
 
         $totalDeductions =
@@ -139,13 +237,15 @@ class PayrollController extends Controller
 
         unset(
             $validated['advance_allocations'],
-            $validated['fine_allocations']
+            $validated['fine_allocations'],
+            $validated['visa_allocations']
         );
 
         $payroll = DB::transaction(function () use (
             $validated,
             $advanceAllocations,
-            $fineAllocations
+            $fineAllocations,
+            $visaAllocations
         ) {
             $payroll = Payroll::create($validated);
 
@@ -153,7 +253,8 @@ class PayrollController extends Controller
                 $this->applyAllocations(
                     $payroll,
                     $advanceAllocations,
-                    $fineAllocations
+                    $fineAllocations,
+                    $visaAllocations
                 );
             }
 
@@ -203,32 +304,22 @@ class PayrollController extends Controller
             ->orderBy('driver_name')
             ->get();
 
-        /*
-         * Include currently allocated advances even if their
-         * remaining balance is zero.
-         */
         $allocatedAdvanceIds = $payroll->deductionAllocations
             ->where('deduction_type', 'advance')
             ->pluck('deductible_record_id')
             ->all();
 
-      $advances = DriverAdvance::where(function ($query) use ($allocatedAdvanceIds) {
+        $advances = DriverAdvance::where(function ($query) use ($allocatedAdvanceIds) {
+            $query->where('remaining_amount', '>', 0);
 
-    $query->where('remaining_amount', '>', 0);
+            if (!empty($allocatedAdvanceIds)) {
+                $query->orWhereIn('id', $allocatedAdvanceIds);
+            }
+        })
+            ->whereNotIn('status', ['Rejected'])
+            ->orderBy('advance_date')
+            ->get();
 
-    if (!empty($allocatedAdvanceIds)) {
-        $query->orWhereIn('id', $allocatedAdvanceIds);
-    }
-
-})
-->whereNotIn('status', ['Rejected'])
-->orderBy('advance_date')
-->get();
-
-        /*
-         * Include currently allocated fines even if their
-         * payment_status has changed to Deducted.
-         */
         $allocatedFineIds = $payroll->deductionAllocations
             ->where('deduction_type', 'fine')
             ->pluck('deductible_record_id')
@@ -253,7 +344,6 @@ class PayrollController extends Controller
             'fines'
         ));
     }
-
     /*
     |--------------------------------------------------------------------------
     | UPDATE
@@ -279,11 +369,13 @@ class PayrollController extends Controller
 
         $advanceAllocations = $validated['advance_allocations'] ?? [];
         $fineAllocations = $validated['fine_allocations'] ?? [];
+        $visaAllocations = $validated['visa_allocations'] ?? [];
 
         $this->validateAllocationTotals(
             $validated,
             $advanceAllocations,
-            $fineAllocations
+            $fineAllocations,
+            $visaAllocations
         );
 
         $totalDeductions =
@@ -308,19 +400,17 @@ class PayrollController extends Controller
 
         unset(
             $validated['advance_allocations'],
-            $validated['fine_allocations']
+            $validated['fine_allocations'],
+            $validated['visa_allocations']
         );
 
         DB::transaction(function () use (
             $payroll,
             $validated,
             $advanceAllocations,
-            $fineAllocations
+            $fineAllocations,
+            $visaAllocations
         ) {
-            /*
-             * Restore previous balances before applying
-             * the updated payroll allocations.
-             */
             $this->reverseAllocations($payroll);
 
             $payroll->update($validated);
@@ -329,7 +419,8 @@ class PayrollController extends Controller
                 $this->applyAllocations(
                     $payroll,
                     $advanceAllocations,
-                    $fineAllocations
+                    $fineAllocations,
+                    $visaAllocations
                 );
             }
         });
@@ -345,7 +436,8 @@ class PayrollController extends Controller
         return redirect('/payrolls')
             ->with('success', 'Payroll Updated Successfully!');
     }
-/*
+
+    /*
     |--------------------------------------------------------------------------
     | DESTROY
     |--------------------------------------------------------------------------
@@ -526,6 +618,26 @@ class PayrollController extends Controller
                 'max:99999999.99',
                 'regex:/^\d{1,8}(\.\d{1,2})?$/',
             ],
+
+            'visa_allocations' => [
+                'nullable',
+                'array',
+            ],
+
+            'visa_allocations.*.id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:expenses,id',
+            ],
+
+            'visa_allocations.*.amount' => [
+                'required',
+                'numeric',
+                'gt:0',
+                'max:99999999.99',
+                'regex:/^\d{1,8}(\.\d{1,2})?$/',
+            ],
         ]);
     }
 
@@ -627,7 +739,8 @@ class PayrollController extends Controller
     private function validateAllocationTotals(
         array $validated,
         array $advanceAllocations,
-        array $fineAllocations
+        array $fineAllocations,
+        array $visaAllocations
     ): void {
         if (($validated['payment_status'] ?? null) !== 'Paid') {
             return;
@@ -639,8 +752,12 @@ class PayrollController extends Controller
         $fineTotal = collect($fineAllocations)
             ->sum(fn ($item) => (float) ($item['amount'] ?? 0));
 
+        $visaTotal = collect($visaAllocations)
+            ->sum(fn ($item) => (float) ($item['amount'] ?? 0));
+
         $advanceDeduction = (float) ($validated['advance_deduction'] ?? 0);
         $fineDeduction = (float) ($validated['fine_deduction'] ?? 0);
+        $visaDeduction = (float) ($validated['visa_deduction'] ?? 0);
 
         if (round($advanceTotal, 2) !== round($advanceDeduction, 2)) {
             throw ValidationException::withMessages([
@@ -655,23 +772,30 @@ class PayrollController extends Controller
                     'Fine Deduction must equal the total of selected fine allocations.',
             ]);
         }
-    }
 
+        if (round($visaTotal, 2) !== round($visaDeduction, 2)) {
+            throw ValidationException::withMessages([
+                'visa_deduction' =>
+                    'Visa Deduction must equal the total of selected Visa expense allocations.',
+            ]);
+        }
+    }
     /*
     |--------------------------------------------------------------------------
-    | APPLY ADVANCE AND FINE ALLOCATIONS
+    | APPLY ADVANCE, FINE AND VISA ALLOCATIONS
     |--------------------------------------------------------------------------
     */
 
     private function applyAllocations(
         Payroll $payroll,
         array $advanceAllocations,
-        array $fineAllocations
+        array $fineAllocations,
+        array $visaAllocations
     ): void {
+
         /*
          * ADVANCE ALLOCATIONS
          */
-
         foreach ($advanceAllocations as $allocation) {
             $advance = DriverAdvance::whereKey($allocation['id'])
                 ->lockForUpdate()
@@ -737,7 +861,6 @@ class PayrollController extends Controller
         /*
          * FINE ALLOCATIONS
          */
-
         foreach ($fineAllocations as $allocation) {
             $fine = TrafficFine::whereKey($allocation['id'])
                 ->lockForUpdate()
@@ -755,9 +878,9 @@ class PayrollController extends Controller
             }
 
             $alreadyAllocated = (float) PayrollDeductionAllocation::where(
-                    'deduction_type',
-                    'fine'
-                )
+                'deduction_type',
+                'fine'
+            )
                 ->where('deductible_record_id', $fine->id)
                 ->sum('amount');
 
@@ -792,6 +915,56 @@ class PayrollController extends Controller
                 ]);
             }
         }
+
+        /*
+         * VISA EXPENSE ALLOCATIONS
+         */
+        foreach ($visaAllocations as $allocation) {
+            $visaExpense = Expense::whereKey($allocation['id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                (int) $visaExpense->driver_id !== (int) $payroll->driver_id ||
+                $visaExpense->category !== 'Visa' ||
+                $visaExpense->payment_status !== 'Paid' ||
+                !$visaExpense->salary_recovery_approved
+            ) {
+                throw ValidationException::withMessages([
+                    'visa_allocations' =>
+                        'Selected Visa expense is not approved or does not belong to this payroll employee.',
+                ]);
+            }
+
+            $alreadyAllocated = (float) PayrollDeductionAllocation::where(
+                'deduction_type',
+                'visa'
+            )
+                ->where('deductible_record_id', $visaExpense->id)
+                ->sum('amount');
+
+            $remaining = max(
+                0,
+                round((float) $visaExpense->amount - $alreadyAllocated, 2)
+            );
+
+            $amount = round((float) $allocation['amount'], 2);
+
+            if ($amount > $remaining) {
+                throw ValidationException::withMessages([
+                    'visa_allocations' =>
+                        "Visa expense {$visaExpense->expense_no} exceeds its remaining deductible amount.",
+                ]);
+            }
+
+            PayrollDeductionAllocation::create([
+                'payroll_id' => $payroll->id,
+                'driver_id' => $payroll->driver_id,
+                'deduction_type' => 'visa',
+                'deductible_record_id' => $visaExpense->id,
+                'amount' => $amount,
+            ]);
+        }
     }
 
     /*
@@ -810,11 +983,6 @@ class PayrollController extends Controller
         $affectedFineIds = [];
 
         foreach ($allocations as $allocation) {
-
-            /*
-             * RESTORE ADVANCE BALANCE
-             */
-
             if ($allocation->deduction_type === 'advance') {
                 $advance = DriverAdvance::whereKey(
                     $allocation->deductible_record_id
@@ -850,28 +1018,21 @@ class PayrollController extends Controller
                 }
             }
 
-            /*
-             * REMEMBER AFFECTED FINES
-             */
-
             if ($allocation->deduction_type === 'fine') {
                 $affectedFineIds[] = $allocation->deductible_record_id;
             }
-        }
 
-        /*
-         * Delete old allocation rows before recalculating
-         * the remaining balance of each affected fine.
-         */
+            /*
+             * Visa allocations need no separate balance update.
+             * Deleting the allocation below makes that amount
+             * available again for a future payroll.
+             */
+        }
 
         PayrollDeductionAllocation::where(
             'payroll_id',
             $payroll->id
         )->delete();
-
-        /*
-         * RESTORE FINE STATUS ACCORDING TO REMAINING ALLOCATIONS
-         */
 
         foreach (array_unique($affectedFineIds) as $fineId) {
             $fine = TrafficFine::whereKey($fineId)
@@ -883,9 +1044,9 @@ class PayrollController extends Controller
             }
 
             $allocatedAmount = (float) PayrollDeductionAllocation::where(
-                    'deduction_type',
-                    'fine'
-                )
+                'deduction_type',
+                'fine'
+            )
                 ->where('deductible_record_id', $fine->id)
                 ->sum('amount');
 

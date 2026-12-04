@@ -27,6 +27,7 @@ class Expense extends Model
         'payment_status',
         'payment_method_reference',
         'reimbursable',
+        'salary_recovery_approved',
         'receipt',
         'remarks',
     ];
@@ -39,6 +40,7 @@ class Expense extends Model
         'labour_cost' => 'decimal:2',
         'other_cost' => 'decimal:2',
         'reimbursable' => 'boolean',
+        'salary_recovery_approved' => 'boolean',
     ];
 
     public function vehicle()

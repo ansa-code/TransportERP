@@ -10,6 +10,7 @@ use App\Models\Trip;
 use App\Models\Vehicle;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -72,6 +73,18 @@ class ExpenseController extends Controller
                 'Other',
             ],
         ];
+    }
+
+    /**
+     * Check whether this Visa expense has already been
+     * allocated to a payroll deduction.
+     */
+    private function hasVisaPayrollAllocation($expenseId): bool
+    {
+        return DB::table('payroll_deduction_allocations')
+            ->where('deduction_type', 'visa')
+            ->where('deductible_record_id', $expenseId)
+            ->exists();
     }
 
     public function index(Request $request)
@@ -265,6 +278,11 @@ class ExpenseController extends Controller
                 'boolean',
             ],
 
+            'salary_recovery_approved' => [
+                'nullable',
+                'boolean',
+            ],
+
             'receipt' => [
                 'nullable',
                 'file',
@@ -347,6 +365,11 @@ class ExpenseController extends Controller
         if ($category !== 'Insurance') {
             $validated['insurance_for'] = null;
         }
+
+        // Salary recovery approval is applicable only to Visa expenses.
+        $validated['salary_recovery_approved'] =
+            $category === 'Visa'
+            && (bool) ($validated['salary_recovery_approved'] ?? false);
 
         // Calculate total from the three validated cost fields.
         $partsCost = (float) ($validated['parts_cost'] ?? 0);
@@ -552,6 +575,11 @@ class ExpenseController extends Controller
                 'boolean',
             ],
 
+            'salary_recovery_approved' => [
+                'nullable',
+                'boolean',
+            ],
+
             'receipt' => [
                 'nullable',
                 'file',
@@ -635,6 +663,11 @@ class ExpenseController extends Controller
             $validated['insurance_for'] = null;
         }
 
+        // Salary recovery approval is applicable only to Visa expenses.
+        $validated['salary_recovery_approved'] =
+            $category === 'Visa'
+            && (bool) ($validated['salary_recovery_approved'] ?? false);
+
         // Calculate total from the three validated cost fields.
         $partsCost = (float) ($validated['parts_cost'] ?? 0);
         $labourCost = (float) ($validated['labour_cost'] ?? 0);
@@ -667,6 +700,30 @@ class ExpenseController extends Controller
         $validated['other_cost'] = $otherCost;
         $validated['amount'] = $totalAmount;
 
+        /*
+         * Prevent changes to payroll-linked Visa expense details.
+         * The expense can still have unrelated fields updated.
+         */
+        if ($this->hasVisaPayrollAllocation($expense->id)) {
+
+            $allocationSensitiveFieldsChanged =
+                $category !== $expense->category
+                || (int) ($validated['driver_id'] ?? 0) !== (int) ($expense->driver_id ?? 0)
+                || round($totalAmount, 2) !== round((float) $expense->amount, 2)
+                || $validated['payment_status'] !== $expense->payment_status
+                || (bool) $validated['salary_recovery_approved']
+                    !== (bool) $expense->salary_recovery_approved;
+
+            if ($allocationSensitiveFieldsChanged) {
+                return back()
+                    ->withInput()
+                    ->withErrors([
+                        'salary_recovery_approved' =>
+                            'This Visa expense has already been allocated to payroll. Its category, employee, amount, payment status and salary recovery approval cannot be changed.',
+                    ]);
+            }
+        }
+
         if ($request->hasFile('receipt')) {
             if (
                 $expense->receipt
@@ -694,10 +751,22 @@ class ExpenseController extends Controller
             ->route('expenses.index')
             ->with('success', 'Expense Updated Successfully!');
     }
-
     public function destroy($id)
     {
         $expense = Expense::findOrFail($id);
+
+        /*
+         * Do not delete a Visa expense that has already
+         * been allocated to a payroll deduction.
+         */
+        if ($this->hasVisaPayrollAllocation($expense->id)) {
+            return redirect()
+                ->route('expenses.index')
+                ->with(
+                    'error',
+                    'This Visa expense has already been allocated to payroll and cannot be deleted.'
+                );
+        }
 
         $oldValues = $expense->getAttributes();
         $expenseNo = $expense->expense_no;

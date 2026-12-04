@@ -27,31 +27,17 @@
 
     @php
         $expenseTypes = [
-            'Fuel' => [
-                'Fuel Purchase', 'Diesel', 'Petrol', 'Other',
-            ],
+            'Fuel' => ['Fuel Purchase', 'Diesel', 'Petrol', 'Other'],
             'Maintenance' => [
                 'Tyre', 'Battery', 'Washing', 'Oil Change',
                 'AC Repair', 'Brake', 'Electrical', 'Spare Parts', 'Other',
             ],
-            'Visa' => [
-                'Visa Fee', 'Medical', 'Emirates ID', 'Other',
-            ],
-            'Fine' => [
-                'Traffic Fine', 'Other',
-            ],
-            'Registration' => [
-                'Registration Fee', 'Renewal', 'Inspection', 'Other',
-            ],
-            'Insurance' => [
-                'Insurance Premium', 'Renewal', 'Other',
-            ],
-            'Admin' => [
-                'Office', 'Stationery', 'Other',
-            ],
-            'Other' => [
-                'Other',
-            ],
+            'Visa' => ['Visa Fee', 'Medical', 'Emirates ID', 'Other'],
+            'Fine' => ['Traffic Fine', 'Other'],
+            'Registration' => ['Registration Fee', 'Renewal', 'Inspection', 'Other'],
+            'Insurance' => ['Insurance Premium', 'Renewal', 'Other'],
+            'Admin' => ['Office', 'Stationery', 'Other'],
+            'Other' => ['Other'],
         ];
 
         $selectedExpenseTypes = old('expense_type', []);
@@ -80,23 +66,14 @@
 
             <div class="form-grid">
 
-                {{-- EXPENSE NO --}}
                 <div class="form-group">
                     <label>Expense No.</label>
-                    <input
-                        type="text"
-                        value="Auto Generated"
-                        class="readonly-input"
-                        readonly
-                    >
+                    <input type="text" value="Auto Generated" class="readonly-input" readonly>
                     <small>Format: AST-EXP-YYYY-#####</small>
                 </div>
 
-                {{-- EXPENSE DATE --}}
                 <div class="form-group">
-                    <label for="expense_date">
-                        Expense Date <span>*</span>
-                    </label>
+                    <label for="expense_date">Expense Date <span>*</span></label>
                     <input
                         type="date"
                         name="expense_date"
@@ -106,11 +83,8 @@
                     >
                 </div>
 
-                {{-- CATEGORY --}}
                 <div class="form-group">
-                    <label for="category">
-                        Category <span>*</span>
-                    </label>
+                    <label for="category">Category <span>*</span></label>
 
                     <select name="category" id="category" required>
                         <option value="">Select Category</option>
@@ -126,11 +100,8 @@
                     </select>
                 </div>
 
-                {{-- EXPENSE TYPE --}}
                 <div class="form-group expense-type-group">
-                    <label>
-                        Expense Type <span>*</span>
-                    </label>
+                    <label>Expense Type <span>*</span></label>
 
                     <div class="multi-select-box" id="expenseTypeBox">
                         <button
@@ -142,13 +113,8 @@
                             <span class="multi-select-arrow">▼</span>
                         </button>
 
-                        <div
-                            class="multi-select-dropdown"
-                            id="expenseTypeDropdown"
-                        >
-                            <div class="type-empty">
-                                Select a category first.
-                            </div>
+                        <div class="multi-select-dropdown" id="expenseTypeDropdown">
+                            <div class="type-empty">Select a category first.</div>
                         </div>
                     </div>
 
@@ -156,29 +122,15 @@
                 </div>
 
                 {{-- INSURANCE FOR --}}
-                <div
-                    class="form-group"
-                    id="insuranceForGroup"
-                    style="display: none;"
-                >
-                    <label for="insurance_for">
-                        Insurance For <span>*</span>
-                    </label>
+                <div class="form-group" id="insuranceForGroup" style="display: none;">
+                    <label for="insurance_for">Insurance For <span>*</span></label>
 
                     <select name="insurance_for" id="insurance_for">
                         <option value="">Select Insurance For</option>
-
-                        <option
-                            value="Vehicle"
-                            {{ old('insurance_for') === 'Vehicle' ? 'selected' : '' }}
-                        >
+                        <option value="Vehicle" {{ old('insurance_for') === 'Vehicle' ? 'selected' : '' }}>
                             Vehicle
                         </option>
-
-                        <option
-                            value="Driver/Staff"
-                            {{ old('insurance_for') === 'Driver/Staff' ? 'selected' : '' }}
-                        >
+                        <option value="Driver/Staff" {{ old('insurance_for') === 'Driver/Staff' ? 'selected' : '' }}>
                             Driver/Staff
                         </option>
                     </select>
@@ -341,9 +293,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="amount">
-                        Total Amount <span>*</span>
-                    </label>
+                    <label for="amount">Total Amount <span>*</span></label>
                     <input
                         type="number"
                         name="amount"
@@ -360,7 +310,6 @@
 
             </div>
         </div>
-
         {{-- PAYMENT --}}
         <div class="form-card">
             <div class="card-heading">
@@ -373,9 +322,7 @@
             <div class="form-grid">
 
                 <div class="form-group">
-                    <label for="payment_status">
-                        Payment Status <span>*</span>
-                    </label>
+                    <label for="payment_status">Payment Status <span>*</span></label>
 
                     <select name="payment_status" id="payment_status" required>
                         <option
@@ -402,9 +349,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="payment_method_reference">
-                        Payment Method / Reference
-                    </label>
+                    <label for="payment_method_reference">Payment Method / Reference</label>
 
                     <input
                         type="text"
@@ -418,28 +363,51 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="reimbursable">
-                        Reimbursable <span>*</span>
-                    </label>
+                    <label for="reimbursable">Reimbursable <span>*</span></label>
 
                     <select name="reimbursable" id="reimbursable" required>
-                        <option
-                            value="0"
-                            {{ old('reimbursable', '0') == '0' ? 'selected' : '' }}
-                        >
+                        <option value="0" {{ old('reimbursable', '0') == '0' ? 'selected' : '' }}>
                             No
                         </option>
 
-                        <option
-                            value="1"
-                            {{ old('reimbursable') == '1' ? 'selected' : '' }}
-                        >
+                        <option value="1" {{ old('reimbursable') == '1' ? 'selected' : '' }}>
                             Yes
                         </option>
                     </select>
 
                     <small>
                         Yes means the expense may be recovered from the client.
+                    </small>
+                </div>
+
+                {{-- EMPLOYEE SALARY RECOVERY APPROVAL --}}
+                <div
+                    class="form-group"
+                    id="salaryRecoveryGroup"
+                    style="display: none;"
+                >
+                    <label>Employee Salary Recovery</label>
+
+                    <input
+                        type="hidden"
+                        name="salary_recovery_approved"
+                        value="0"
+                    >
+
+                    <label style="display: flex; align-items: center; gap: 9px; margin-top: 10px;">
+                        <input
+                            type="checkbox"
+                            name="salary_recovery_approved"
+                            id="salary_recovery_approved"
+                            value="1"
+                            style="width: 17px; height: 17px;"
+                            {{ old('salary_recovery_approved') == '1' ? 'checked' : '' }}
+                        >
+                        Recover this Visa expense from employee salary
+                    </label>
+
+                    <small>
+                        Select only when employee salary recovery has been explicitly approved.
                     </small>
                 </div>
 
@@ -635,8 +603,9 @@
     .form-group select {
         height: 38px;
         padding: 0 12px;
-}
-      .form-group textarea {
+    }
+
+    .form-group textarea {
         min-height: 115px;
         padding: 11px 12px;
         resize: vertical;
@@ -758,7 +727,6 @@
         font-size: 12px;
         line-height: 1.4;
     }
-
     .form-actions {
         display: flex;
         justify-content: flex-end;
@@ -839,7 +807,7 @@
     }
 </style>
 
- <script>
+<script>
 document.addEventListener('DOMContentLoaded', function () {
 
     const categorySelect = document.getElementById('category');
@@ -857,6 +825,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const paymentStatus = document.getElementById('payment_status');
     const paymentReference = document.getElementById('payment_method_reference');
     const expenseForm = document.getElementById('expenseForm');
+
+    // Employee salary recovery approval controls
+    const salaryRecoveryGroup = document.getElementById('salaryRecoveryGroup');
+    const salaryRecoveryCheckbox = document.getElementById('salary_recovery_approved');
 
     // Jira requirement: Maximum 8 whole-number digits for individual costs.
     const costLimit = 99999999.99;
@@ -987,18 +959,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /*
      * Category-dependent Vehicle, Driver and Insurance fields.
-     *
-     * Fuel: Vehicle required; Driver optional.
-     * Maintenance/Registration: Vehicle required; Driver hidden.
-     * Visa: Driver required; Vehicle hidden.
-     * Insurance: choose Vehicle or Driver/Staff.
-     * Admin: Vehicle and Driver hidden.
-     * Fine/Other: preserve optional Vehicle/Driver fields.
      */
     function updateCategoryFields() {
 
         const category = categorySelect.value;
         const insuranceFor = insuranceForSelect.value;
+
+        // Show salary recovery approval only for Visa expenses.
+        salaryRecoveryGroup.style.display =
+            category === 'Visa' ? '' : 'none';
+
+        if (category !== 'Visa') {
+            salaryRecoveryCheckbox.checked = false;
+        }
 
         // Reset requirements first.
         vehicleSelect.required = false;
@@ -1062,7 +1035,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             } else {
 
-                // Ask for Insurance For before showing the related field.
                 vehicleGroup.style.display = 'none';
                 driverGroup.style.display = 'none';
 

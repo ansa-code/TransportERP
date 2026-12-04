@@ -137,7 +137,11 @@ Route::middleware(['auth'])->group(function () {
         'invoices/{id}/email',
         [InvoiceController::class, 'email']
     )->name('invoices.email');
-
+    
+    Route::get(
+    'payrolls/employee-data/{driver}',
+    [PayrollController::class, 'employeePayrollData']
+)->name('payrolls.employee-data');
     Route::resource('payrolls', PayrollController::class);
 
     Route::get(
