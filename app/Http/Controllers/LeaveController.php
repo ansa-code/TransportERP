@@ -255,51 +255,42 @@ class LeaveController extends Controller
     {
         $leave = Leave::findOrFail($id);
 
+        $returnedRequest = ApprovalRequest::where(
+            'requestable_type',
+            Leave::class
+        )
+            ->where('requestable_id', $leave->id)
+            ->where('requested_by', Auth::id())
+            ->where('status', 'Returned for Correction')
+            ->latest()
+            ->first();
+
+        $formValues = array_merge(
+            $leave->getAttributes(),
+            $returnedRequest?->changes ?? []
+        );
+
         $drivers = Driver::where('status', 'Active')
             ->orderBy('driver_name')
             ->get();
 
         return view('leaves.edit', compact(
             'leave',
-            'drivers'
+            'drivers',
+            'returnedRequest',
+            'formValues'
         ));
     }
+
     /*
     |--------------------------------------------------------------------------
-    | Update Leave - Approval Required
+    | Update Leave - Approval / Resubmission
     |--------------------------------------------------------------------------
     */
 
     public function update(Request $request, $id)
     {
         $leave = Leave::findOrFail($id);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Prevent Duplicate Pending Requests
-        |--------------------------------------------------------------------------
-        */
-
-        $pendingRequest = ApprovalRequest::where(
-            'requestable_type',
-            Leave::class
-        )
-            ->where('requestable_id', $leave->id)
-            ->where('status', 'Pending')
-            ->exists();
-
-        if ($pendingRequest) {
-            return back()->with(
-                'error',
-                'A pending approval request already exists for this leave. Please wait for admin review.'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Validate Leave Data
-        |--------------------------------------------------------------------------
-        */
 
         $validated = $request->validate([
             'driver_id' => [
@@ -363,12 +354,6 @@ class LeaveController extends Controller
             'end_date.after_or_equal' => 'Leave end date must be today or later than the start date.',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Assignment & Replacement Validation
-        |--------------------------------------------------------------------------
-        */
-
         $this->validateAssignmentAndReplacement(
             $validated,
             $leave->id
@@ -384,36 +369,119 @@ class LeaveController extends Controller
             ]);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Prepare Changes For Approval
-        |--------------------------------------------------------------------------
-        */
-
-        // Only Admin can change the approval status.
+        // Requester cannot change the approval status.
         unset($validated['approval_status']);
 
-        $changes = [];
+        $result = DB::transaction(function () use (
+            $leave,
+            $validated
+        ) {
+            $returnedRequest = ApprovalRequest::where(
+                'requestable_type',
+                Leave::class
+            )
+                ->where('requestable_id', $leave->id)
+                ->where('requested_by', Auth::id())
+                ->where('status', 'Returned for Correction')
+                ->latest()
+                ->lockForUpdate()
+                ->first();
 
-        foreach ($validated as $field => $value) {
-            if ($leave->getAttribute($field) != $value) {
-                $changes[$field] = $value;
+            $pendingRequest = ApprovalRequest::where(
+                'requestable_type',
+                Leave::class
+            )
+                ->where('requestable_id',
+                    $leave->id
+                )
+                ->where('status', 'Pending')
+                ->exists();
+
+            if ($pendingRequest) {
+                throw ValidationException::withMessages([
+                    'leave' =>
+                        'A pending approval request already exists for this leave.',
+                ]);
             }
-        }
 
-        if (empty($changes)) {
-            return redirect()
-                ->route('leaves.index')
-                ->with('info', 'No changes were made to this leave.');
-        }
+            $changes = [];
 
-        /*
-        |--------------------------------------------------------------------------
-        | Create Edit Approval Request
-        |--------------------------------------------------------------------------
-        */
+            foreach ($validated as $field => $value) {
+                if ($leave->getAttribute($field) != $value) {
+                    $changes[$field] = $value;
+                }
+            }
 
-        DB::transaction(function () use ($leave, $changes) {
+            if ($returnedRequest) {
+
+                $isNewLeaveRequest = is_null($returnedRequest->changes);
+
+                $oldValues = $leave->getAttributes();
+
+                if ($isNewLeaveRequest) {
+
+                    if (empty($changes)) {
+                        throw ValidationException::withMessages([
+                            'leave' =>
+                                'Please make at least one correction before resubmitting.',
+                        ]);
+                    }
+
+                    $leave->fill($validated);
+                    $leave->approval_status = 'Pending';
+                    $leave->save();
+
+                    $returnedRequest->changes = null;
+
+                } else {
+
+                    if (empty($changes)) {
+                        throw ValidationException::withMessages([
+                            'leave' =>
+                                'No changes were made. Please correct the requested details before resubmitting.',
+                        ]);
+                    }
+
+                    $returnedRequest->changes = $changes;
+                }
+
+                $returnedRequest->status = 'Pending';
+                $returnedRequest->reason =
+                    'Corrected and resubmitted by the requester.';
+
+                $returnedRequest->reviewed_by = null;
+                $returnedRequest->reviewed_at = null;
+                $returnedRequest->review_notes = null;
+
+                $returnedRequest->save();
+
+                $returnedRequest->histories()->create([
+                    'action' => 'Resubmitted',
+                    'previous_status' => 'Returned for Correction',
+                    'new_status' => 'Pending',
+                    'acted_by' => Auth::id(),
+                    'notes' => 'Requester corrected and resubmitted the leave request.',
+                    'changes' => $isNewLeaveRequest
+                        ? $validated
+                        : $changes,
+                ]);
+
+                return [
+                    'type' => 'resubmitted',
+                    'old_values' => $oldValues,
+                    'changes' => $isNewLeaveRequest
+                        ? $validated
+                        : $changes,
+                ];
+            }
+
+            if (empty($changes)) {
+                return [
+                    'type' => 'unchanged',
+                    'old_values' => [],
+                    'changes' => [],
+                ];
+            }
 
             ApprovalRequest::create([
                 'request_type' => 'Leave',
@@ -424,24 +492,39 @@ class LeaveController extends Controller
                 'changes' => $changes,
                 'status' => 'Pending',
             ]);
+
+            return [
+                'type' => 'new_request',
+                'old_values' => $leave->getAttributes(),
+                'changes' => $changes,
+            ];
         });
+
+        if ($result['type'] === 'unchanged') {
+            return redirect()
+                ->route('leaves.index')
+                ->with('info', 'No changes were made to this leave.');
+        }
 
         $this->activityLogService->updated(
             module: 'Leave',
             subject: $leave,
-            oldValues: $leave->getAttributes(),
-            newValues: $changes,
-            description: "Submitted changes for leave record of driver ID {$leave->driver_id}. Awaiting admin approval."
+            oldValues: $result['old_values'],
+            newValues: $result['changes'],
+            description: $result['type'] === 'resubmitted'
+                ? "Resubmitted corrected leave request for driver ID {$leave->driver_id}."
+                : "Submitted changes for leave record of driver ID {$leave->driver_id}. Awaiting admin approval."
         );
 
         return redirect()
             ->route('leaves.index')
             ->with(
                 'success',
-                'Leave changes submitted successfully and are pending admin approval.'
+                $result['type'] === 'resubmitted'
+                    ? 'Corrected Leave request resubmitted successfully. It is pending admin approval.'
+                    : 'Leave changes submitted successfully and are pending admin approval.'
             );
     }
-
     /*
     |--------------------------------------------------------------------------
     | Assignment & Replacement Validation

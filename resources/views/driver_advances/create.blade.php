@@ -155,24 +155,24 @@
     }
 
     .validation-box {
-    margin-bottom: 20px;
-    padding: 14px 16px;
-    border: 1px solid #fecaca;
-    border-radius: 8px;
-    background: #fef2f2;
-    color: #991b1b;
-    font-size: 13px;
-}
+        margin-bottom: 20px;
+        padding: 14px 16px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fef2f2;
+        color: #991b1b;
+        font-size: 13px;
+    }
 
-.validation-box strong {
-    display: block;
-    margin-bottom: 6px;
-}
+    .validation-box strong {
+        display: block;
+        margin-bottom: 6px;
+    }
 
-.validation-box ul {
-    margin: 0;
-    padding-left: 18px;
-}
+    .validation-box ul {
+        margin: 0;
+        padding-left: 18px;
+    }
 
     @media (max-width: 700px) {
 
@@ -222,22 +222,26 @@
             Advance Information
         </div>
 
+
         <form
             method="POST"
             action="{{ route('driver-advances.store') }}"
         >
 
             @csrf
+
             @if($errors->any())
-    <div class="validation-box">
-        <strong>Please fix the following errors:</strong>
-        <ul>
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
+                <div class="validation-box">
+                    <strong>Please fix the following errors:</strong>
+
+                    <ul>
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
 
             <div class="form-grid">
 
@@ -265,6 +269,7 @@
                                 {{ old('driver_id') == $driver->id ? 'selected' : '' }}
                             >
                                 {{ $driver->driver_name }}
+
                                 @if($driver->driver_code)
                                     - {{ $driver->driver_code }}
                                 @endif
@@ -330,15 +335,23 @@
 
                 </div>
 
-                <div class="form-group full-width">
-    <label class="form-label">Approval Status</label>
 
-    <div class="status-info">
-        <strong>Pending Approval</strong><br>
-        This advance will be submitted to Admin / Super Admin
-        for approval. It cannot be approved directly during creation.
-    </div>
-</div>
+                <div class="form-group full-width">
+
+                    <label class="form-label">
+                        Approval Status
+                    </label>
+
+                    <div class="status-info">
+
+                        <strong>Pending Approval</strong><br>
+
+                        This advance will be submitted to Admin / Super Admin
+                        for approval. It cannot be approved directly during creation.
+
+                    </div>
+
+                </div>
 
 
                 <div class="form-group">
@@ -348,8 +361,11 @@
                     </label>
 
                     <div class="status-info">
+
                         Advance number will be generated automatically as
+
                         <strong>AST-ADV-YYYY-#####</strong>.
+
                     </div>
 
                 </div>
@@ -358,7 +374,7 @@
                 <div class="form-group full-width">
 
                     <label class="form-label">
-                        Reason
+                        Reason <span class="required">*</span>
                     </label>
 
                     <textarea
@@ -366,6 +382,7 @@
                         class="form-control"
                         maxlength="1000"
                         placeholder="Enter reason for the driver advance"
+                        required
                     >{{ old('reason') }}</textarea>
 
                     @error('reason')
@@ -373,6 +390,8 @@
                     @enderror
 
                 </div>
+
+
                 <div class="form-group full-width">
 
                     <label class="form-label">
@@ -419,32 +438,5 @@
     </div>
 
 </div>
-
-
-<script>
-
-    document.addEventListener('DOMContentLoaded', function () {
-
-        const status = document.getElementById('status');
-        const approvedBy = document.getElementById('approved_by');
-
-        function updateApproverState() {
-    if (status.value === 'Approved') {
-        approvedBy.disabled = false;
-        approvedBy.required = true;
-    } else {
-        approvedBy.required = false;
-        approvedBy.value = '';
-        approvedBy.disabled = true;
-    }
-}
-
-        status.addEventListener('change', updateApproverState);
-
-        updateApproverState();
-
-    });
-
-</script>
 
 @endsection

@@ -123,6 +123,11 @@
         color: #991b1b;
     }
 
+    .status-returned {
+        background: #ffedd5;
+        color: #9a3412;
+    }
+
     .approval-reason {
         margin-top: 20px;
         padding: 17px 18px;
@@ -342,6 +347,10 @@
                         <span class="approval-status status-pending">Pending</span>
                     @elseif($approvalRequest->status === 'Approved')
                         <span class="approval-status status-approved">Approved</span>
+                    @elseif($approvalRequest->status === 'Returned for Correction')
+                        <span class="approval-status status-returned">
+                            Returned for Correction
+                        </span>
                     @else
                         <span class="approval-status status-rejected">Rejected</span>
                     @endif
@@ -462,9 +471,6 @@
                                     ? '—'
                                     : (is_scalar($newValue) ? (string) $newValue : json_encode($newValue));
 
-                                /*
-                                 * Resolve foreign keys into readable names.
-                                 */
                                 if ($field === 'client_id') {
                                     $oldRecord = $oldValue
                                         ? \App\Models\Client::find($oldValue)
@@ -504,35 +510,35 @@
                                     $displayNew = $newRecord?->driver_name ?? '—';
                                 }
 
-                               if (in_array($field, [
-    'start_date',
-    'end_date',
-    'loading_date',
-    'delivery_date',
-    'issue_date',
-    'expiry_date',
-    'trip_start',
-    'trip_end',
-])) {
-    $dateOnlyFields = [
-        'start_date',
-        'end_date',
-        'issue_date',
-        'expiry_date',
-    ];
+                                if (in_array($field, [
+                                    'start_date',
+                                    'end_date',
+                                    'loading_date',
+                                    'delivery_date',
+                                    'issue_date',
+                                    'expiry_date',
+                                    'trip_start',
+                                    'trip_end',
+                                ])) {
+                                    $dateOnlyFields = [
+                                        'start_date',
+                                        'end_date',
+                                        'issue_date',
+                                        'expiry_date',
+                                    ];
 
-    $format = in_array($field, $dateOnlyFields)
-        ? 'd M Y'
-        : 'd M Y h:i A';
+                                    $format = in_array($field, $dateOnlyFields)
+                                        ? 'd M Y'
+                                        : 'd M Y h:i A';
 
-    $displayOld = $oldValue
-        ? \Illuminate\Support\Carbon::parse($oldValue)->format($format)
-        : '—';
+                                    $displayOld = $oldValue
+                                        ? \Illuminate\Support\Carbon::parse($oldValue)->format($format)
+                                        : '—';
 
-    $displayNew = $newValue
-        ? \Illuminate\Support\Carbon::parse($newValue)->format($format)
-        : '—';
-}
+                                    $displayNew = $newValue
+                                        ? \Illuminate\Support\Carbon::parse($newValue)->format($format)
+                                        : '—';
+                                }
                             @endphp
 
                             <tr>
@@ -604,13 +610,13 @@
 
                 </div>
 
-                {{-- REJECT --}}
+                {{-- REJECT / RETURN --}}
                 <div class="review-panel reject-panel">
 
                     <h5>Reject Request</h5>
 
                     <p class="review-description">
-                        Reject this request and provide a reason for the decision.
+                        Return this request to the requester with a reason for correction.
                     </p>
 
                     <form method="POST"
@@ -620,7 +626,8 @@
                         @method('PATCH')
 
                         <label class="review-label">
-                            Rejection Reason <span style="color:#dc3545;">*</span>
+                            Rejection / Correction Reason
+                            <span style="color:#dc3545;">*</span>
                         </label>
 
                         <textarea
@@ -628,13 +635,13 @@
                             class="review-textarea"
                             maxlength="2000"
                             required
-                            placeholder="Enter reason for rejection..."
+                            placeholder="Explain what needs to be corrected..."
                         >{{ old('review_notes') }}</textarea>
 
                         <button type="submit"
                                 class="review-btn reject-btn"
-                                onclick="return confirm('Are you sure you want to reject this request?')">
-                            ✕ Reject Request
+                                onclick="return confirm('Are you sure you want to return this request?')">
+                            ✕ Return for Correction
                         </button>
 
                     </form>
@@ -646,6 +653,69 @@
         </div>
 
     @endif
+
+    {{-- APPROVAL HISTORY --}}
+    <div class="approval-card">
+
+        <h5 class="approval-card-title">Approval History</h5>
+
+        @forelse($approvalRequest->histories as $history)
+
+            <div style="
+                padding: 16px;
+                border: 1px solid #e5eaf1;
+                border-radius: 10px;
+                margin-bottom: 12px;
+                background: #f8fafc;
+            ">
+
+                <div style="
+                    display: flex;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: 10px;
+                ">
+                    <strong style="color:#172b4d;">
+                        {{ $history->action }}
+                    </strong>
+
+                    <span style="color:#718096;font-size:12px;">
+                        {{ $history->created_at?->format('d M Y, h:i A') }}
+                    </span>
+                </div>
+
+                <p style="margin:8px 0;color:#475569;font-size:13px;">
+                    <strong>Action By:</strong>
+                    {{ $history->actor?->name ?? 'User no longer available' }}
+                </p>
+
+                @if($history->previous_status || $history->new_status)
+                    <p style="margin:5px 0;color:#475569;font-size:13px;">
+                        <strong>Status:</strong>
+                        {{ $history->previous_status ?? '—' }}
+                        →
+                        {{ $history->new_status ?? '—' }}
+                    </p>
+                @endif
+
+                @if($history->notes)
+                    <p style="margin:8px 0 0;color:#475569;font-size:13px;">
+                        <strong>Remarks:</strong>
+                        {{ $history->notes }}
+                    </p>
+                @endif
+
+            </div>
+
+        @empty
+
+            <p style="color:#94a3b8;font-size:13px;">
+                No approval history available yet.
+            </p>
+
+        @endforelse
+
+    </div>
 
 </div>
 

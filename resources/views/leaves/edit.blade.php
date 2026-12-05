@@ -168,6 +168,7 @@
         margin: 0;
         color: #64748b;
         font-size: 12px;
+        line-height: 1.7;
     }
 
     .approval-pending {
@@ -180,6 +181,40 @@
         color: #c2410c;
         font-size: 12px;
         font-weight: 750;
+    }
+
+    .correction-box {
+        margin-bottom: 24px;
+        padding: 18px;
+        border: 1px solid #fdba74;
+        border-left: 4px solid #ea580c;
+        border-radius: 11px;
+        background: #fff7ed;
+    }
+
+    .correction-box-title {
+        margin: 0 0 7px;
+        color: #9a3412;
+        font-size: 16px;
+        font-weight: 800;
+    }
+
+    .correction-box-text {
+        margin: 0;
+        color: #9a3412;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .correction-reason {
+        margin-top: 12px;
+        padding: 12px;
+        border-radius: 8px;
+        background: #ffedd5;
+        color: #7c2d12;
+        font-size: 13px;
+        line-height: 1.7;
+        white-space: pre-line;
     }
 
     .form-actions {
@@ -284,6 +319,36 @@
 
     <div class="form-card">
 
+        @if($returnedRequest)
+
+            <div class="correction-box">
+
+                <h3 class="correction-box-title">
+                    Returned for Correction
+                </h3>
+
+                <p class="correction-box-text">
+                    Your previous Leave request was returned by Admin.
+                    Please review the remarks, correct the information
+                    and resubmit your request.
+                </p>
+
+                @if($returnedRequest->review_notes)
+
+                    <div class="correction-reason">
+                        <strong>Admin's Correction Remarks:</strong>
+
+                        <div style="margin-top:5px;">
+                            {{ $returnedRequest->review_notes }}
+                        </div>
+                    </div>
+
+                @endif
+
+            </div>
+
+        @endif
+
         <h2 class="section-title">
             Leave Information
         </h2>
@@ -300,8 +365,6 @@
             @csrf
             @method('PUT')
 
-            {{-- Keep the existing status for controller validation.
-                 The requester cannot change this status. --}}
             <input
                 type="hidden"
                 name="approval_status"
@@ -309,6 +372,8 @@
             >
 
             <div class="form-grid">
+
+                {{-- DRIVER --}}
 
                 <div class="form-group">
 
@@ -327,15 +392,18 @@
                         </option>
 
                         @foreach($drivers as $driver)
+
                             <option
                                 value="{{ $driver->id }}"
-                                {{ old('driver_id', $leave->driver_id) == $driver->id ? 'selected' : '' }}
+                                {{ old('driver_id', $formValues['driver_id']) == $driver->id ? 'selected' : '' }}
                             >
                                 {{ $driver->driver_name }}
+
                                 @if($driver->driver_code)
                                     — {{ $driver->driver_code }}
                                 @endif
                             </option>
+
                         @endforeach
 
                     </select>
@@ -345,6 +413,8 @@
                     @enderror
 
                 </div>
+
+                {{-- LEAVE TYPE --}}
 
                 <div class="form-group">
 
@@ -360,25 +430,31 @@
                     >
                         <option value="">Select Leave Type</option>
 
-                        <option value="Annual" {{ old('leave_type', $leave->leave_type) === 'Annual' ? 'selected' : '' }}>
+                        <option value="Annual"
+                            {{ old('leave_type', $formValues['leave_type']) === 'Annual' ? 'selected' : '' }}>
                             Annual
                         </option>
 
-                        <option value="Sick" {{ old('leave_type', $leave->leave_type) === 'Sick' ? 'selected' : '' }}>
+                        <option value="Sick"
+                            {{ old('leave_type', $formValues['leave_type']) === 'Sick' ? 'selected' : '' }}>
                             Sick
                         </option>
 
-                        <option value="Emergency" {{ old('leave_type', $leave->leave_type) === 'Emergency' ? 'selected' : '' }}>
+                        <option value="Emergency"
+                            {{ old('leave_type', $formValues['leave_type']) === 'Emergency' ? 'selected' : '' }}>
                             Emergency
                         </option>
 
-                        <option value="Unpaid" {{ old('leave_type', $leave->leave_type) === 'Unpaid' ? 'selected' : '' }}>
+                        <option value="Unpaid"
+                            {{ old('leave_type', $formValues['leave_type']) === 'Unpaid' ? 'selected' : '' }}>
                             Unpaid
                         </option>
 
-                        <option value="Other" {{ old('leave_type', $leave->leave_type) === 'Other' ? 'selected' : '' }}>
+                        <option value="Other"
+                            {{ old('leave_type', $formValues['leave_type']) === 'Other' ? 'selected' : '' }}>
                             Other
                         </option>
+
                     </select>
 
                     @error('leave_type')
@@ -386,6 +462,8 @@
                     @enderror
 
                 </div>
+
+                {{-- START DATE --}}
 
                 <div class="form-group">
 
@@ -398,7 +476,7 @@
                         name="start_date"
                         id="start_date"
                         class="form-control"
-                        value="{{ old('start_date', $leave->start_date?->format('Y-m-d')) }}"
+                        value="{{ old('start_date', !empty($formValues['start_date']) ? \Illuminate\Support\Carbon::parse($formValues['start_date'])->format('Y-m-d') : '') }}"
                         required
                     >
 
@@ -407,6 +485,8 @@
                     @enderror
 
                 </div>
+
+                {{-- END DATE --}}
 
                 <div class="form-group">
 
@@ -419,7 +499,7 @@
                         name="end_date"
                         id="end_date"
                         class="form-control"
-                        value="{{ old('end_date', $leave->end_date?->format('Y-m-d')) }}"
+                        value="{{ old('end_date', !empty($formValues['end_date']) ? \Illuminate\Support\Carbon::parse($formValues['end_date'])->format('Y-m-d') : '') }}"
                         required
                     >
 
@@ -432,6 +512,8 @@
                     @enderror
 
                 </div>
+
+                {{-- APPROVAL STATUS --}}
 
                 <div class="form-group">
 
@@ -457,6 +539,8 @@
 
                 </div>
 
+                {{-- REPLACEMENT DRIVER --}}
+
                 <div class="form-group">
 
                     <label class="form-label" for="replacement_driver_id">
@@ -473,15 +557,19 @@
                         </option>
 
                         @foreach($drivers as $driver)
+
                             <option
                                 value="{{ $driver->id }}"
-                                {{ old('replacement_driver_id', $leave->replacement_driver_id) == $driver->id ? 'selected' : '' }}
+                                {{ old('replacement_driver_id', $formValues['replacement_driver_id'] ?? '') == $driver->id ? 'selected' : '' }}
                             >
                                 {{ $driver->driver_name }}
+
                                 @if($driver->driver_code)
                                     — {{ $driver->driver_code }}
                                 @endif
+
                             </option>
+
                         @endforeach
 
                     </select>
@@ -496,6 +584,8 @@
 
                 </div>
 
+                {{-- ADDITIONAL NOTES --}}
+
                 <div class="form-group full-width">
 
                     <label class="form-label" for="approval_notes">
@@ -507,10 +597,10 @@
                         id="approval_notes"
                         class="form-textarea"
                         placeholder="Enter additional information about these changes..."
-                    >{{ old('approval_notes', $leave->approval_notes) }}</textarea>
+                    >{{ old('approval_notes', $formValues['approval_notes'] ?? '') }}</textarea>
 
                     <div class="form-help">
-                        Optional notes for the Admin reviewing this change request.
+                        Optional notes for the Admin reviewing this request.
                     </div>
 
                     @error('approval_notes')
@@ -520,23 +610,47 @@
                 </div>
 
             </div>
+            {{-- APPROVAL INFORMATION --}}
+
             <div class="approval-box">
 
-                <h3 class="approval-box-title">
-                    Leave Approval
-                </h3>
+                @if($returnedRequest)
 
-                <p class="approval-box-text">
-                    Your changes will be submitted to Admin for approval.
-                    The existing Leave record will remain unchanged until
-                    the Admin approves the request.
-                </p>
+                    <h3 class="approval-box-title">
+                        Resubmit Corrected Leave
+                    </h3>
 
-                <div class="approval-pending">
-                    Changes Require Admin Approval
-                </div>
+                    <p class="approval-box-text">
+                        Your corrected information will be sent back
+                        to Admin for review. Your previous rejection
+                        history will remain محفوظ in the system.
+                    </p>
+
+                    <div class="approval-pending">
+                        Resubmission Requires Admin Approval
+                    </div>
+
+                @else
+
+                    <h3 class="approval-box-title">
+                        Leave Approval
+                    </h3>
+
+                    <p class="approval-box-text">
+                        Your changes will be submitted to Admin for approval.
+                        The existing Leave record will remain unchanged until
+                        the Admin approves the request.
+                    </p>
+
+                    <div class="approval-pending">
+                        Changes Require Admin Approval
+                    </div>
+
+                @endif
 
             </div>
+
+            {{-- FORM ACTIONS --}}
 
             <div class="form-actions">
 
@@ -551,7 +665,7 @@
                     type="submit"
                     class="save-btn"
                 >
-                    Submit For Approval
+                    {{ $returnedRequest ? 'Resubmit Corrected Request' : 'Submit For Approval' }}
                 </button>
 
             </div>
@@ -600,6 +714,7 @@
         }
 
         // Prevent selecting the same driver as replacement.
+
         const driverSelect =
             document.getElementById('driver_id');
 

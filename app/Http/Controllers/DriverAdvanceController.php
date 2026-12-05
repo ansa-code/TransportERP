@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Driver;
 use App\Models\DriverAdvance;
 use App\Models\User;
+use App\Models\ApprovalRequest;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
-use App\Models\ApprovalRequest;
 use Illuminate\Support\Facades\DB;
 
 class DriverAdvanceController extends Controller
@@ -63,79 +63,75 @@ class DriverAdvanceController extends Controller
     }
 
     public function store(Request $request)
-{
-    $validated = $request->validate([
-        'driver_id' => [
-            'required',
-            'exists:drivers,id',
-        ],
-
-        'advance_date' => [
-            'required',
-            'date',
-        ],
-
-        'amount' => [
-            'required',
-            'numeric',
-            'gt:0',
-            'max:9999999999.99',
-            'regex:/^\d{1,10}(\.\d{1,2})?$/',
-        ],
-
-        'reason' => [
-            'required',
-            'string',
-            'max:1000',
-        ],
-
-        'remarks' => [
-            'nullable',
-            'string',
-        ],
-    ], [
-        'reason.required' => 'Advance reason is required. Please explain why the driver needs this advance.',
-        'reason.string' => 'Please enter a valid advance reason.',
-        'reason.max' => 'Advance reason cannot exceed 1000 characters.',
-    ]);
-
-    DB::transaction(function () use ($validated, &$advance) {
-
-        // New advances must always wait for approval.
-        $validated['status'] = 'Pending';
-        $validated['approved_by'] = null;
-
-        // New advance starts with zero deduction.
-        $validated['deducted_amount'] = 0;
-        $validated['remaining_amount'] = $validated['amount'];
-
-        // Generate advance number.
-        $validated['advance_no'] = $this->generateAdvanceNumber();
-
-        // Create Driver Advance.
-        $advance = DriverAdvance::create($validated);
-
-        // Create linked Approval Request.
-        ApprovalRequest::create([
-            'request_type' => 'Driver Advance',
-            'requestable_id' => $advance->id,
-            'requestable_type' => DriverAdvance::class,
-            'requested_by' => auth()->id(),
-            'reason' => $validated['reason'],
-            'status' => 'Pending',
+    {
+        $validated = $request->validate([
+            'driver_id' => [
+                'required',
+                'exists:drivers,id',
+            ],
+            'advance_date' => [
+                'required',
+                'date',
+            ],
+            'amount' => [
+                'required',
+                'numeric',
+                'gt:0',
+                'max:9999999999.99',
+                'regex:/^\d{1,10}(\.\d{1,2})?$/',
+            ],
+            'reason' => [
+                'required',
+                'string',
+                'max:1000',
+            ],
+            'remarks' => [
+                'nullable',
+                'string',
+            ],
+        ], [
+            'reason.required' => 'Advance reason is required. Please explain why the driver needs this advance.',
+            'reason.string' => 'Please enter a valid advance reason.',
+            'reason.max' => 'Advance reason cannot exceed 1000 characters.',
         ]);
-    });
 
-    $this->activityLogService->created(
-        module: 'Driver Advances',
-        subject: $advance,
-        description: "Created driver advance {$advance->advance_no} and submitted it for approval."
-    );
+        DB::transaction(function () use ($validated, &$advance) {
 
-    return redirect()
-        ->route('driver-advances.index')
-        ->with('success', 'Driver Advance submitted for approval successfully!');
-}
+            // New advances must always wait for approval.
+            $validated['status'] = 'Pending';
+            $validated['approved_by'] = null;
+
+            // New advance starts with zero deduction.
+            $validated['deducted_amount'] = 0;
+            $validated['remaining_amount'] = $validated['amount'];
+
+            // Generate advance number.
+            $validated['advance_no'] = $this->generateAdvanceNumber();
+
+            // Create Driver Advance.
+            $advance = DriverAdvance::create($validated);
+
+            // Create linked Approval Request.
+            ApprovalRequest::create([
+                'request_type' => 'Driver Advance',
+                'requestable_id' => $advance->id,
+                'requestable_type' => DriverAdvance::class,
+                'requested_by' => auth()->id(),
+                'reason' => $validated['reason'],
+                'status' => 'Pending',
+            ]);
+        });
+
+        $this->activityLogService->created(
+            module: 'Driver Advances',
+            subject: $advance,
+            description: "Created driver advance {$advance->advance_no} and submitted it for approval."
+        );
+
+        return redirect()
+            ->route('driver-advances.index')
+            ->with('success', 'Driver Advance submitted for approval successfully!');
+    }
 
     public function show($id)
     {
@@ -166,145 +162,151 @@ class DriverAdvanceController extends Controller
 
     public function update(Request $request, $id)
     {
-        $advance = DriverAdvance::findOrFail($id);
-
         $validated = $request->validate([
             'driver_id' => [
                 'required',
                 'exists:drivers,id',
             ],
-
             'advance_date' => [
                 'required',
                 'date',
             ],
-
             'amount' => [
-    'required',
-    'numeric',
-    'gt:0',
-    'max:9999999999.99',
-    'regex:/^\d{1,10}(\.\d{1,2})?$/',
-],
-
-            'reason' => [
-    'required',
-    'string',
-    'max:1000',
-],
-
-            'approved_by' => [
-                'nullable',
-                'exists:users,id',
-            ],
-
-            'status' => [
                 'required',
-                'in:Pending,Approved,Partially Deducted,Fully Deducted,Rejected',
+                'numeric',
+                'gt:0',
+                'max:9999999999.99',
+                'regex:/^\d{1,10}(\.\d{1,2})?$/',
             ],
-
+            'reason' => [
+                'required',
+                'string',
+                'max:1000',
+            ],
             'remarks' => [
                 'nullable',
                 'string',
             ],
-       ], [
-    'reason.required' => 'Advance reason is required. Please explain why the driver needs this advance.',
-    'reason.string' => 'Please enter a valid advance reason.',
-    'reason.max' => 'Advance reason cannot exceed 1000 characters.',
-]);
+        ], [
+            'reason.required' => 'Advance reason is required. Please explain why the driver needs this advance.',
+            'reason.string' => 'Please enter a valid advance reason.',
+            'reason.max' => 'Advance reason cannot exceed 1000 characters.',
+        ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Approval Rules
-        |--------------------------------------------------------------------------
-        */
+        $approvalRequest = null;
 
-        if ($validated['status'] === 'Approved' && empty($validated['approved_by'])) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'approved_by' => 'Approved By is required when the advance is Approved.',
-                ]);
-        }
+        DB::transaction(function () use (
+            $validated,
+            $id,
+            &$approvalRequest
+        ) {
+            $advance = DriverAdvance::whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($validated['status'] === 'Rejected') {
-            $validated['approved_by'] = null;
-        }
+            // Do not allow editing while a new advance is awaiting approval.
+            if ($advance->status === 'Pending') {
+                abort(
+                    422,
+                    'This Driver Advance is already pending approval. It cannot be edited until it is reviewed.'
+                );
+            }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Protect Existing Payroll Deduction
-        |--------------------------------------------------------------------------
-        */
+            // Prevent multiple pending edit requests for the same advance.
+            $hasPendingRequest = ApprovalRequest::where(
+                'requestable_type',
+                DriverAdvance::class
+            )
+                ->where('requestable_id', $advance->id)
+                ->where('status', 'Pending')
+                ->lockForUpdate()
+                ->exists();
 
-        $existingDeducted = (float) $advance->deducted_amount;
+            if ($hasPendingRequest) {
+                abort(
+                    422,
+                    'A pending approval request already exists for this Driver Advance.'
+                );
+            }
 
-        $newAmount = (float) $validated['amount'];
+            // Amount cannot be less than the amount already deducted.
+            $existingDeducted = (float) $advance->deducted_amount;
+            $newAmount = (float) $validated['amount'];
 
-        if ($existingDeducted > $newAmount) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'amount' => 'Advance amount cannot be less than the amount already deducted.',
-                ]);
-        }
+            if ($existingDeducted > $newAmount) {
+                abort(
+                    422,
+                    'Advance amount cannot be less than the amount already deducted.'
+                );
+            }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Recalculate Remaining Amount
-        |--------------------------------------------------------------------------
-        */
+            // Only editable business fields are submitted for approval.
+            // Status, approved_by and payroll deduction fields are excluded.
+            $proposedChanges = [
+                'driver_id' => (int) $validated['driver_id'],
+                'advance_date' => $validated['advance_date'],
+                'amount' => number_format($newAmount, 2, '.', ''),
+                'reason' => $validated['reason'],
+                'remarks' => $validated['remarks'] ?? null,
+            ];
 
-        $remainingAmount = $newAmount - $existingDeducted;
+            // Compare proposed values with the current record.
+            $currentValues = [
+                'driver_id' => (int) $advance->driver_id,
+                'advance_date' => $advance->advance_date
+                    ? $advance->advance_date->format('Y-m-d')
+                    : null,
+                'amount' => number_format(
+                    (float) $advance->amount,
+                    2,
+                    '.',
+                    ''
+                ),
+                'reason' => $advance->reason,
+                'remarks' => $advance->remarks,
+            ];
 
-        $validated['deducted_amount'] = $existingDeducted;
+            $changes = [];
 
-        $validated['remaining_amount'] = $remainingAmount;
+            foreach ($proposedChanges as $field => $value) {
+                if ($currentValues[$field] !== $value) {
+                    $changes[$field] = $value;
+                }
+            }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Automatic Deduction Status
-        |--------------------------------------------------------------------------
-        */
+            if (empty($changes)) {
+                abort(
+                    422,
+                    'No changes detected. Please update at least one field before submitting.'
+                );
+            }
 
-        if ($remainingAmount <= 0) {
-            $validated['remaining_amount'] = 0;
-            $validated['status'] = 'Fully Deducted';
-        } elseif ($existingDeducted > 0) {
-            $validated['status'] = 'Partially Deducted';
-        }
+            // Create an edit approval request.
+            // The original Driver Advance remains unchanged.
+            $approvalRequest = ApprovalRequest::create([
+                'request_type' => 'Driver Advance',
+                'requestable_id' => $advance->id,
+                'requestable_type' => DriverAdvance::class,
+                'requested_by' => auth()->id(),
+                'reason' => 'Driver Advance edit request: ' . $validated['reason'],
+                'changes' => $changes,
+                'status' => 'Pending',
+            ]);
+        });
 
-        /*
-        |--------------------------------------------------------------------------
-        | Rejected Advance Cannot Have Deduction
-        |--------------------------------------------------------------------------
-        */
-
-        if ($validated['status'] === 'Rejected' && $existingDeducted > 0) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'status' => 'An advance with payroll deductions cannot be rejected.',
-                ]);
-        }
-
-        $oldValues = $advance->getAttributes();
-
-        $advance->update($validated);
-
-        $this->activityLogService->updated(
+        $this->activityLogService->created(
             module: 'Driver Advances',
-            subject: $advance,
-            oldValues: $oldValues,
-            newValues: $advance->getAttributes(),
-            description: "Updated driver advance {$advance->advance_no}."
+            subject: $approvalRequest,
+            description: "Submitted edit request for Driver Advance ID {$id} for approval."
         );
 
         return redirect()
             ->route('driver-advances.index')
-            ->with('success', 'Driver Advance Updated Successfully!');
+            ->with(
+                'success',
+                'Driver Advance changes submitted for approval successfully. The original record remains unchanged until approval.'
+            );
     }
-
     public function destroy($id)
     {
         $advance = DriverAdvance::findOrFail($id);
