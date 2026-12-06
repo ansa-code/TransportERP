@@ -117,15 +117,13 @@ class ApprovalRequestController extends Controller
                 });
             })
             ->latest()
-            ->paginate(15);
+            ->get();
 
         if (!$isAdmin) {
-            $requests->setCollection(
-                $requests->getCollection()->filter(function ($item) use ($user) {
-                    return (int) $item->requested_by === (int) $user->id
-                        || $this->canReview($item);
-                })->values()
-            );
+            $requests = $requests->filter(function ($item) use ($user) {
+                return (int) $item->requested_by === (int) $user->id
+                    || $this->canReview($item);
+            })->values();
         }
 
         return view('approval-requests.index', compact('requests'));
@@ -235,7 +233,7 @@ class ApprovalRequestController extends Controller
 
             $this->applyRejection($lockedRequest);
 
-           $newStatus = 'Returned for Correction';
+            $newStatus = 'Returned for Correction';
 
             $lockedRequest->update([
                 'status' => $newStatus,
@@ -258,7 +256,6 @@ class ApprovalRequestController extends Controller
             ->route('approval-requests.index')
             ->with('success', 'Request returned for correction successfully.');
     }
-
     /**
      * Apply approval to the linked record.
      */
@@ -290,7 +287,6 @@ class ApprovalRequestController extends Controller
 
                 if ($isEditRequest) {
 
-                    // Apply only permitted business-field changes.
                     $changes = $approvalRequest->changes;
 
                     abort_unless(
@@ -318,7 +314,6 @@ class ApprovalRequestController extends Controller
                         'No valid Driver Advance changes were provided.'
                     );
 
-                    // Preserve existing payroll deductions.
                     $deductedAmount = (float) $record->deducted_amount;
 
                     $newAmount = array_key_exists('amount', $safeChanges)
@@ -353,7 +348,6 @@ class ApprovalRequestController extends Controller
                         0
                     );
 
-                    // Keep the advance status consistent with deductions.
                     if ($remainingAmount <= 0) {
                         $safeChanges['status'] = 'Fully Deducted';
                     } elseif ($deductedAmount > 0) {
@@ -362,14 +356,12 @@ class ApprovalRequestController extends Controller
                         $safeChanges['status'] = 'Approved';
                     }
 
-                    // The approving user becomes the recorded approver.
                     $safeChanges['approved_by'] = Auth::id();
 
                     $record->update($safeChanges);
 
                 } else {
 
-                    // Existing new-advance approval behaviour.
                     if ($record->status !== 'Pending') {
                         abort(422, 'The linked Driver Advance is no longer pending.');
                     }
@@ -381,7 +373,8 @@ class ApprovalRequestController extends Controller
                 }
 
                 break;
-                /*
+
+            /*
              * ASSIGNMENT
              */
             case 'Assignment':
@@ -685,7 +678,6 @@ class ApprovalRequestController extends Controller
             'The linked record could not be found.'
         );
 
-        // Rejected edit requests must not change the original record.
         if ($approvalRequest->changes !== null) {
             return;
         }

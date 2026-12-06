@@ -147,7 +147,7 @@ class FuelController extends Controller
             ],
 
             'fuel_station' => [
-                'nullable',
+                'required',
                 'string',
                 'max:255',
             ],
@@ -179,6 +179,15 @@ class FuelController extends Controller
                 'nullable',
                 'string',
             ],
+        ], [
+            'fuel_station.required' =>
+                'Fuel Station name is required.',
+
+            'fuel_station.string' =>
+                'Fuel Station name must be valid text.',
+
+            'fuel_station.max' =>
+                'Fuel Station name cannot exceed 255 characters.',
         ]);
 
         /*
@@ -317,7 +326,6 @@ class FuelController extends Controller
             'trips'
         ));
     }
-
     public function update(Request $request, $id)
     {
         $fuel = Fuel::findOrFail($id);
@@ -392,7 +400,7 @@ class FuelController extends Controller
             ],
 
             'fuel_station' => [
-                'nullable',
+                'required',
                 'string',
                 'max:255',
             ],
@@ -424,6 +432,15 @@ class FuelController extends Controller
                 'nullable',
                 'string',
             ],
+        ], [
+            'fuel_station.required' =>
+                'Fuel Station name is required.',
+
+            'fuel_station.string' =>
+                'Fuel Station name must be valid text.',
+
+            'fuel_station.max' =>
+                'Fuel Station name cannot exceed 255 characters.',
         ]);
 
         /*
@@ -515,6 +532,7 @@ class FuelController extends Controller
             ->route('fuels.index')
             ->with('success', 'Fuel Updated Successfully!');
     }
+
     public function destroy($id)
     {
         $fuel = Fuel::findOrFail($id);

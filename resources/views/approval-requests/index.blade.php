@@ -184,12 +184,6 @@
         margin-bottom: 5px;
     }
 
-    .approval-pagination {
-        display: flex;
-        justify-content: flex-end;
-        margin-top: 22px;
-    }
-
     @media (max-width: 700px) {
         .approval-index-header {
             align-items: flex-start;
@@ -226,7 +220,7 @@
             <h5>All Requests</h5>
 
             <span class="approval-total">
-                Total: {{ $requests->total() }}
+                Total: {{ $requests->count() }}
             </span>
         </div>
 
@@ -252,7 +246,7 @@
 
                         <tr>
                             <td class="approval-request-number">
-                                {{ $requests->firstItem() + $loop->index }}
+                                {{ $loop->iteration }}
                             </td>
 
                             <td class="approval-request-type">
@@ -296,8 +290,7 @@
                         </tr>
 
                     @empty
-
-                        <tr>
+                    <tr>
                             <td colspan="7" class="approval-empty">
                                 <strong>No Approval Requests Found</strong>
                                 Submitted requests will appear here.
@@ -311,12 +304,6 @@
             </table>
 
         </div>
-
-        @if($requests->hasPages())
-            <div class="approval-pagination">
-                {{ $requests->links() }}
-            </div>
-        @endif
 
     </div>
 

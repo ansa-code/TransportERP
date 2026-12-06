@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
-
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
@@ -23,8 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             at: '*',
             headers: Request::HEADER_X_FORWARDED_FOR |
                 Request::HEADER_X_FORWARDED_HOST |
-                Request::HEADER_X_FORWARDED_PORT |
-                Request::HEADER_X_FORWARDED_PROTO
+                Request::HEADER_X_FORWARDED_PORT
         );
 
         $middleware->alias([
@@ -69,11 +67,26 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (Throwable $e, Request $request) {
 
-            // Authentication exceptions should use Laravel's
-            // default handling and redirect users to the login page.
+            // Authentication exceptions use Laravel's default handling.
             if ($e instanceof AuthenticationException) {
                 return null;
             }
+
+            // Validation errors use Laravel's normal validation flow.
+            if ($e instanceof ValidationException) {
+                return null;
+            }
+
+            // Normal HTTP errors keep Laravel's default handling.
+            if ($e instanceof HttpExceptionInterface) {
+                return null;
+            }
+
+            /*
+             * Only unexpected application exceptions are logged here.
+             * Expected validation and HTTP errors are not logged as
+             * unexpected application failures.
+             */
 
             \Illuminate\Support\Facades\Log::error(
                 'DASHBOARD DEBUG: '.$e->getMessage(),
@@ -83,18 +96,6 @@ return Application::configure(basePath: dirname(__DIR__))
                     'url' => $request->fullUrl(),
                 ]
             );
-
-            // Validation errors should continue through Laravel's
-            // normal validation flow.
-            if ($e instanceof ValidationException) {
-                return null;
-            }
-
-            // Normal HTTP errors such as 404, 403, 401 etc.
-            // should keep Laravel's normal handling.
-            if ($e instanceof HttpExceptionInterface) {
-                return null;
-            }
 
             // API / AJAX requests receive a safe JSON response.
             if ($request->expectsJson()) {

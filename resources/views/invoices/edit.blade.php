@@ -22,7 +22,6 @@
 
 <div class="invoice-edit-page">
 
-    {{-- PAGE HEADER --}}
     <div class="page-header">
         <div>
             <h1>Edit Invoice</h1>
@@ -34,7 +33,6 @@
         </a>
     </div>
 
-    {{-- VALIDATION ERRORS --}}
     @if($errors->any())
         <div class="error-box">
             <strong>Please fix the following errors:</strong>
@@ -65,7 +63,6 @@
 
             <div class="form-grid">
 
-                {{-- INVOICE NUMBER --}}
                 <div class="form-group">
                     <label>Invoice No.</label>
                     <input
@@ -77,7 +74,6 @@
                     <small>Invoice number cannot be changed.</small>
                 </div>
 
-                {{-- CLIENT --}}
                 <div class="form-group">
                     <label for="client_id">
                         Client <span>*</span>
@@ -141,7 +137,6 @@
                     </small>
                 </div>
 
-                {{-- SOURCE --}}
                 <div class="form-group">
                     <label for="source">Source</label>
 
@@ -162,7 +157,6 @@
                     </select>
                 </div>
 
-                {{-- INVOICE DATE --}}
                 <div class="form-group">
                     <label for="invoice_date">
                         Invoice Date <span>*</span>
@@ -177,7 +171,6 @@
                     >
                 </div>
 
-                {{-- DUE DATE --}}
                 <div class="form-group">
                     <label for="due_date">
                         Due Date <span>*</span>
@@ -207,6 +200,7 @@
             </div>
 
             <div class="form-grid">
+
                 <div class="form-group">
                     <label for="billing_start">
                         Billing Start <span>*</span>
@@ -234,6 +228,7 @@
                         required
                     >
                 </div>
+
             </div>
         </div>
 
@@ -248,7 +243,6 @@
 
             <div class="form-grid">
 
-                {{-- SUBTOTAL --}}
                 <div class="form-group">
                     <label for="subtotal">
                         Subtotal (AED) <span>*</span>
@@ -266,7 +260,6 @@
                     >
                 </div>
 
-                {{-- VAT --}}
                 <div class="form-group">
                     <label for="vat_percent">
                         VAT % <span>*</span>
@@ -294,7 +287,8 @@
                     <div>
                         <h3>Fuel Recovery</h3>
                         <p>
-                            Select reimbursable fuel entries that should be recovered through this invoice.
+                            Linked reimbursable fuel entries are selected automatically.
+                            You can also manually select other eligible fuel entries.
                         </p>
                     </div>
                 </div>
@@ -335,6 +329,8 @@
                                     <tr
                                         class="fuel-row"
                                         data-fuel-id="{{ $fuel->id }}"
+                                        data-assignment-id="{{ $fuel->assignment_id ?? '' }}"
+                                        data-trip-id="{{ $fuel->trip_id ?? '' }}"
                                         data-remaining="{{ number_format($remainingAmount, 2, '.', '') }}"
                                     >
                                         <td>
@@ -393,7 +389,6 @@
                 </div>
             </div>
 
-            {{-- HIDDEN FUEL RECOVERY INPUTS --}}
             <div id="fuel-recovery-hidden-inputs"></div>
 
             {{-- OTHER REIMBURSEMENT --}}
@@ -517,7 +512,6 @@
 
     </form>
 </div>
-
 <style>
 .invoice-edit-page {
     width: 100%;
@@ -1080,11 +1074,8 @@
     }
 }
 </style>
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-
-    // CLIENT-WISE ASSIGNMENT AND TRIP DROPDOWNS
 
     const clientSelect = document.getElementById('client_id');
 
@@ -1101,6 +1092,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const oldAssignmentIds = @json($selectedAssignmentIds);
     const oldTripIds = @json($selectedTripIds);
 
+    const subtotalInput = document.getElementById('subtotal');
+    const vatPercentInput = document.getElementById('vat_percent');
+    const otherReimbursementInput = document.getElementById('other_reimbursement');
+
+    const fuelTotalDisplay = document.getElementById('fuel-recovery-total');
+    const hiddenInputs = document.getElementById('fuel-recovery-hidden-inputs');
+
+    let requestNumber = 0;
+
+    // MULTI SELECT DROPDOWNS
 
     function setupDropdown(dropdown, optionsContainer, fieldName, placeholder) {
 
@@ -1120,7 +1121,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-
         function updateLabel() {
 
             const checked = optionsContainer.querySelectorAll(
@@ -1135,7 +1135,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 label.textContent = checked.length + ' records selected';
             }
         }
-
 
         function populate(records, selectedIds = []) {
 
@@ -1170,7 +1169,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     return String(id) === String(record.id);
                 });
 
-                checkbox.addEventListener('change', updateLabel);
+                checkbox.addEventListener('change', function () {
+                    updateLabel();
+                    updateAutomaticFuelSelection();
+                });
 
                 const text = document.createElement('span');
                 text.textContent = recordLabel;
@@ -1184,12 +1186,11 @@ document.addEventListener('DOMContentLoaded', function () {
             updateLabel();
         }
 
-
         return {
-            populate: populate
+            populate: populate,
+            updateLabel: updateLabel
         };
     }
-
 
     const assignmentControl = setupDropdown(
         assignmentDropdown,
@@ -1205,9 +1206,6 @@ document.addEventListener('DOMContentLoaded', function () {
         'Select Trips'
     );
 
-
-    // CLOSE DROPDOWNS WHEN CLICKING OUTSIDE
-
     document.addEventListener('click', function (event) {
 
         if (!event.target.closest('.multi-select')) {
@@ -1217,16 +1215,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-
-    // INVOICE CALCULATIONS
-
-    const subtotalInput = document.getElementById('subtotal');
-    const vatPercentInput = document.getElementById('vat_percent');
-    const otherReimbursementInput = document.getElementById('other_reimbursement');
-
-    const fuelTotalDisplay = document.getElementById('fuel-recovery-total');
-    const hiddenInputs = document.getElementById('fuel-recovery-hidden-inputs');
-
+    // MONEY FORMAT
 
     function money(value) {
 
@@ -1239,16 +1228,141 @@ document.addEventListener('DOMContentLoaded', function () {
         );
     }
 
+    // SELECTED ASSIGNMENT AND TRIP IDS
+
+    function getSelectedIds(container) {
+
+        return Array.from(
+            container.querySelectorAll('input[type="checkbox"]:checked')
+        ).map(function (checkbox) {
+            return String(checkbox.value);
+        });
+    }
+
+    // FUEL ROW HELPERS
+
+    function getFuelCheckbox(row) {
+        return row.querySelector('.fuel-checkbox');
+    }
+
+    function getFuelAmountInput(row) {
+        return row.querySelector('.fuel-amount-input');
+    }
+
+    function isFuelLinkedToSelection(row, assignmentIds, tripIds) {
+
+        const assignmentId = String(row.dataset.assignmentId || '');
+        const tripId = String(row.dataset.tripId || '');
+
+        const assignmentMatched =
+            assignmentId !== '' && assignmentIds.has(assignmentId);
+
+        const tripMatched =
+            tripId !== '' && tripIds.has(tripId);
+
+        return assignmentMatched || tripMatched;
+    }
+
+    // AUTOMATIC FUEL SELECTION
+
+    function updateAutomaticFuelSelection() {
+
+        const selectedAssignments = new Set(
+            getSelectedIds(assignmentOptions)
+        );
+
+        const selectedTrips = new Set(
+            getSelectedIds(tripOptions)
+        );
+
+        document.querySelectorAll('.fuel-row').forEach(function (row) {
+
+            const checkbox = getFuelCheckbox(row);
+            const amountInput = getFuelAmountInput(row);
+
+            if (!checkbox || !amountInput) {
+                return;
+            }
+
+            const fuelId = String(row.dataset.fuelId);
+
+            const linked = isFuelLinkedToSelection(
+                row,
+                selectedAssignments,
+                selectedTrips
+            );
+
+            const isExistingSelection =
+                checkbox.dataset.existingSelected === 'true';
+
+            const isManualSelection =
+                checkbox.dataset.manualSelected === 'true';
+
+            const isAutoSelected =
+                checkbox.dataset.autoSelected === 'true';
+
+            if (linked) {
+
+                if (!checkbox.checked) {
+
+                    checkbox.checked = true;
+                    checkbox.dataset.autoSelected = 'true';
+
+                    amountInput.disabled = false;
+
+                    const remaining = parseFloat(row.dataset.remaining) || 0;
+
+                    if ((parseFloat(amountInput.value) || 0) <= 0) {
+                        amountInput.value = remaining.toFixed(2);
+                    }
+                }
+
+                amountInput.disabled = false;
+
+            } else if (isAutoSelected && !isExistingSelection && !isManualSelection) {
+
+                checkbox.checked = false;
+                checkbox.dataset.autoSelected = 'false';
+
+                amountInput.value = '0.00';
+                amountInput.disabled = true;
+            }
+
+            /*
+             * Existing invoice selections and manually selected entries
+             * are preserved when their assignment/trip is deselected.
+             */
+
+            if (checkbox.checked && !amountInput.disabled) {
+
+                const remaining = parseFloat(row.dataset.remaining) || 0;
+                const amount = parseFloat(amountInput.value) || 0;
+
+                if (amount > remaining) {
+                    amountInput.value = remaining.toFixed(2);
+                }
+            }
+        });
+
+        calculateInvoice();
+    }
+
+    // CALCULATE FUEL TOTAL
 
     function getFuelTotal() {
 
         let total = 0;
 
-        document.querySelectorAll('.fuel-amount-input').forEach(function (input) {
+        document.querySelectorAll('.fuel-row').forEach(function (row) {
 
-            if (input.disabled) {
+            const checkbox = getFuelCheckbox(row);
+            const input = getFuelAmountInput(row);
+
+            if (!checkbox || !input || !checkbox.checked) {
                 return;
             }
+
+            input.disabled = false;
 
             let value = parseFloat(input.value) || 0;
             const max = parseFloat(input.max) || 0;
@@ -1269,6 +1383,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return total;
     }
 
+    // HIDDEN FUEL RECOVERY INPUTS
 
     function rebuildFuelInputs() {
 
@@ -1276,9 +1391,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         let index = 0;
 
-        document.querySelectorAll('.fuel-amount-input').forEach(function (input) {
+        document.querySelectorAll('.fuel-row').forEach(function (row) {
 
-            if (input.disabled) {
+            const checkbox = getFuelCheckbox(row);
+            const input = getFuelAmountInput(row);
+
+            if (!checkbox || !input || !checkbox.checked) {
                 return;
             }
 
@@ -1288,7 +1406,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            const fuelId = input.dataset.fuelId;
+            const fuelId = checkbox.dataset.fuelId;
 
             const fuelIdInput = document.createElement('input');
 
@@ -1309,6 +1427,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // INVOICE TOTAL CALCULATION
 
     function calculateInvoice() {
 
@@ -1321,19 +1440,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const total = subtotal + vat + fuel + other;
 
-        document.getElementById('preview-subtotal').textContent = money(subtotal);
-        document.getElementById('preview-vat').textContent = money(vat);
-        document.getElementById('preview-fuel').textContent = money(fuel);
-        document.getElementById('preview-other').textContent = money(other);
-        document.getElementById('preview-total').textContent = money(total);
+        document.getElementById('preview-subtotal').textContent =
+            money(subtotal);
+
+        document.getElementById('preview-vat').textContent =
+            money(vat);
+
+        document.getElementById('preview-fuel').textContent =
+            money(fuel);
+
+        document.getElementById('preview-other').textContent =
+            money(other);
+
+        document.getElementById('preview-total').textContent =
+            money(total);
 
         fuelTotalDisplay.textContent = money(fuel);
 
         rebuildFuelInputs();
     }
 
-
-    // FUEL RECOVERY ROWS
+    // EMPTY FUEL MESSAGE
 
     function showEmptyFuelMessage(message) {
 
@@ -1350,6 +1477,7 @@ document.addEventListener('DOMContentLoaded', function () {
         fuelBody.appendChild(row);
     }
 
+    // RENDER AJAX FUEL RECORDS
 
     function renderFuelRecords(fuels) {
 
@@ -1392,6 +1520,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
             row.className = 'fuel-row';
             row.dataset.fuelId = fuel.id;
+
+            /*
+             * These IDs must be included in the AJAX JSON response.
+             */
+            row.dataset.assignmentId = fuel.assignment_id || '';
+            row.dataset.tripId = fuel.trip_id || '';
+
             row.dataset.remaining = fuel.remainingAmount.toFixed(2);
 
             const entryCell = document.createElement('td');
@@ -1424,6 +1559,9 @@ document.addEventListener('DOMContentLoaded', function () {
             checkbox.type = 'checkbox';
             checkbox.className = 'fuel-checkbox';
             checkbox.dataset.fuelId = fuel.id;
+            checkbox.dataset.autoSelected = 'false';
+            checkbox.dataset.manualSelected = 'false';
+            checkbox.dataset.existingSelected = 'false';
 
             const amountInput = document.createElement('input');
 
@@ -1451,8 +1589,25 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // INITIALIZE EXISTING FUEL SELECTIONS
 
-    // FUEL CHECKBOXES — ALSO WORK FOR AJAX-LOADED ROWS
+    document.querySelectorAll('.fuel-row').forEach(function (row) {
+
+        const checkbox = getFuelCheckbox(row);
+        const amountInput = getFuelAmountInput(row);
+
+        if (!checkbox || !amountInput) {
+            return;
+        }
+
+        checkbox.dataset.existingSelected =
+            checkbox.checked ? 'true' : 'false';
+
+        checkbox.dataset.autoSelected = 'false';
+        checkbox.dataset.manualSelected = 'false';
+    });
+
+    // MANUAL FUEL CHECKBOX SELECTION
 
     fuelBody.addEventListener('change', function (event) {
 
@@ -1461,25 +1616,38 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const checkbox = event.target;
-        const fuelId = checkbox.dataset.fuelId;
 
-        const amountInput = fuelBody.querySelector(
-            '.fuel-amount-input[data-fuel-id="' + fuelId + '"]'
-        );
+        const row = checkbox.closest('.fuel-row');
+
+        if (!row) {
+            return;
+        }
+
+        const amountInput = getFuelAmountInput(row);
 
         if (!amountInput) {
             return;
         }
 
+        /*
+         * A user manually changing a checkbox takes ownership
+         * of that selection instead of treating it as automatic.
+         */
+        checkbox.dataset.autoSelected = 'false';
+
+        checkbox.dataset.manualSelected =
+            checkbox.checked ? 'true' : 'false';
+
         amountInput.disabled = !checkbox.checked;
 
         if (!checkbox.checked) {
+            amountInput.value = '0.00';
+        } else if ((parseFloat(amountInput.value) || 0) <= 0) {
             amountInput.value = '0.00';
         }
 
         calculateInvoice();
     });
-
 
     fuelBody.addEventListener('input', function (event) {
 
@@ -1488,15 +1656,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-
     subtotalInput.addEventListener('input', calculateInvoice);
     vatPercentInput.addEventListener('input', calculateInvoice);
     otherReimbursementInput.addEventListener('input', calculateInvoice);
 
-
-    // LOAD RECORDS FOR SELECTED CLIENT
-
-    let requestNumber = 0;
+    // LOAD CLIENT RECORDS
 
     async function loadClientRecords(restoreOldValues = false) {
 
@@ -1506,11 +1670,11 @@ document.addEventListener('DOMContentLoaded', function () {
         assignmentControl.populate([]);
         tripControl.populate([]);
 
-        showEmptyFuelMessage(
-            selectedClientId
-                ? 'Loading fuel records...'
-                : 'Please select a client first.'
-        );
+     if (!selectedClientId) {
+    showEmptyFuelMessage('Please select a client first.');
+} else if (String(selectedClientId) !== originalClientId) {
+    showEmptyFuelMessage('Loading fuel records...');
+}
 
         calculateInvoice();
 
@@ -1560,13 +1724,8 @@ document.addEventListener('DOMContentLoaded', function () {
             );
 
             /*
-             * On initial edit load, preserve server-rendered fuel rows
-             * for the invoice's existing client.
-             *
-             * If the client was changed before a validation error,
-             * load the newly selected client's fuel rows.
-             *
-             * On an actual client change, always load new fuel rows.
+             * Preserve server-rendered fuel rows on initial edit load.
+             * Render new rows if the client changes.
              */
             if (
                 !restoreOldValues ||
@@ -1574,6 +1733,8 @@ document.addEventListener('DOMContentLoaded', function () {
             ) {
                 renderFuelRecords(data.fuels || []);
             }
+
+            updateAutomaticFuelSelection();
 
         } catch (error) {
 
@@ -1602,11 +1763,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-
     clientSelect.addEventListener('change', function () {
         loadClientRecords(false);
     });
-
 
     // DATE LIMITS
 
@@ -1615,7 +1774,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const billingStart = document.getElementById('billing_start');
     const billingEnd = document.getElementById('billing_end');
-
 
     function updateDateLimits() {
 
@@ -1628,19 +1786,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-
     invoiceDate.addEventListener('change', updateDateLimits);
     billingStart.addEventListener('change', updateDateLimits);
 
     updateDateLimits();
 
-    // INITIAL CALCULATION
+    // INITIAL LOAD
+
     calculateInvoice();
 
-    // LOAD CLIENT RECORDS AND RESTORE EXISTING SELECTIONS
     loadClientRecords(true);
 
 });
 </script>
-
 @endsection

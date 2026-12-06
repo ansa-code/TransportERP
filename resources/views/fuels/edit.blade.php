@@ -403,13 +403,13 @@
                         <option value="">Select Assignment (Optional)</option>
 
                         @foreach($assignments as $assignment)
-                            <option
-                                value="{{ $assignment->id }}"
-                                {{ old('assignment_id', $fuel->assignment_id) == $assignment->id ? 'selected' : '' }}
-                            >
-                                Assignment #{{ $assignment->id }}
-                            </option>
-                        @endforeach
+    <option
+        value="{{ $assignment->id }}"
+        {{ old('assignment_id', $fuel->assignment_id) == $assignment->id ? 'selected' : '' }}
+    >
+        {{ $assignment->assignment_no }}
+    </option>
+@endforeach
                     </select>
 
                     @error('assignment_id')
@@ -428,15 +428,14 @@
                         class="form-select"
                     >
                         <option value="">Select Trip (Optional)</option>
-
-                        @foreach($trips as $trip)
-                            <option
-                                value="{{ $trip->id }}"
-                                {{ old('trip_id', $fuel->trip_id) == $trip->id ? 'selected' : '' }}
-                            >
-                                Trip #{{ $trip->id }}
-                            </option>
-                        @endforeach
+                    @foreach($trips as $trip)
+    <option
+        value="{{ $trip->id }}"
+        {{ old('trip_id', $fuel->trip_id) == $trip->id ? 'selected' : '' }}
+    >
+        {{ $trip->trip_no }}
+    </option>
+@endforeach
                     </select>
 
                     @error('trip_id')

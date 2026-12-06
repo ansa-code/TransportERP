@@ -902,14 +902,14 @@ class InvoiceController extends Controller
                 2
             );
 
-            if ($amount > $remainingAmount) {
-                abort(
-                    422,
-                    "Fuel entry {$fuel->fuel_entry_no} has only AED "
-                    . number_format($remainingAmount, 2)
-                    . " available for recovery."
-                );
-            }
+           if ($amount > $remainingAmount) {
+    throw \Illuminate\Validation\ValidationException::withMessages([
+        'fuel_recoveries' =>
+            "Fuel entry {$fuel->fuel_entry_no} has only AED "
+            . number_format($remainingAmount, 2)
+            . " available for recovery."
+    ]);
+}
 
             $totalRecovery = round($totalRecovery + $amount, 2);
         }
