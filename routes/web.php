@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\DriverController;
@@ -48,6 +49,32 @@ Route::get('/login', function () {
 })->name('login');
 
 Route::post('/login', [LoginController::class, 'login']);
+
+/*
+|--------------------------------------------------------------------------
+| Password Reset Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/forgot-password', [
+    PasswordResetController::class,
+    'showLinkRequestForm'
+])->name('password.request');
+
+Route::post('/forgot-password', [
+    PasswordResetController::class,
+    'sendResetLinkEmail'
+])->name('password.email');
+
+Route::get('/reset-password/{token}', [
+    PasswordResetController::class,
+    'showResetForm'
+])->name('password.reset');
+
+Route::post('/reset-password', [
+    PasswordResetController::class,
+    'reset'
+])->name('password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -137,11 +164,12 @@ Route::middleware(['auth'])->group(function () {
         'invoices/{id}/email',
         [InvoiceController::class, 'email']
     )->name('invoices.email');
-    
+
     Route::get(
-    'payrolls/employee-data/{driver}',
-    [PayrollController::class, 'employeePayrollData']
-)->name('payrolls.employee-data');
+        'payrolls/employee-data/{driver}',
+        [PayrollController::class, 'employeePayrollData']
+    )->name('payrolls.employee-data');
+
     Route::resource('payrolls', PayrollController::class);
 
     Route::get(

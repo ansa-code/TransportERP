@@ -761,22 +761,23 @@
                 {{-- ATTACHMENT --}}
 
                 <div class="form-group full-width">
-
-                    <label
-                        class="form-label"
-                        for="attachment"
-                    >
-                        Attachment
-                    </label>
-
-                    <input
-                        type="file"
-                        id="attachment"
-                        name="attachment"
-                        data-max-size="10485760"
-                        class="form-control"
-                        accept=".jpg,.jpeg,.png,.pdf"
-                    >
+             
+                <label
+    class="form-label"
+    for="attachment"
+>
+    Attachment <span class="required-mark">*</span>
+</label>
+               
+              <input
+    type="file"
+    id="attachment"
+    name="attachment"
+    data-max-size="10485760"
+    class="form-control"
+    accept=".jpg,.jpeg,.png,.pdf"
+    required
+>
 
                     <div class="form-help">
                         Attach the fine notice or supporting document. JPG, JPEG, PNG or PDF.

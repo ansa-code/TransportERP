@@ -57,6 +57,7 @@ class StoreVehicleRequest extends FormRequest
 
             'load_capacity_unit' => [
                 'nullable',
+                'required_with:load_capacity',
                 'string',
                 Rule::in(['KG', 'TON']),
             ],
@@ -189,6 +190,9 @@ class StoreVehicleRequest extends FormRequest
                 'Load capacity cannot exceed 9,999,999,999.99.',
             'load_capacity.regex' =>
                 'Load capacity can have up to 10 digits before and 2 digits after the decimal point.',
+
+            'load_capacity_unit.required_with' =>
+                'Please select a Load Capacity Unit.',
             'load_capacity_unit.in' =>
                 'Please select KG or TON as the load capacity unit.',
 
@@ -239,10 +243,9 @@ class StoreVehicleRequest extends FormRequest
             'insurance_expiry.after_or_equal' =>
                 'Insurance expiry date cannot be earlier than today.',
             'registration_expiry.required' =>
-    'Registration expiry date is required.',
-
-'insurance_expiry.required' =>
-    'Insurance expiry date is required.',
+                'Registration expiry date is required.',
+            'insurance_expiry.required' =>
+                'Insurance expiry date is required.',
 
             'current_odometer.integer' =>
                 'Current odometer must be a whole number.',

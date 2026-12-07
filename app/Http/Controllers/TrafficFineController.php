@@ -121,8 +121,9 @@ class TrafficFineController extends Controller
                 'regex:/^[A-Za-z0-9\/._#\- ]+$/',
             ],
 
+            // Attachment is mandatory when creating a traffic fine.
             'attachment' => [
-                'nullable',
+                'required',
                 'file',
                 'mimes:jpg,jpeg,png,pdf',
                 'max:10240',
@@ -153,6 +154,8 @@ class TrafficFineController extends Controller
             'paid_reference.max' => 'Paid Reference cannot exceed 50 characters.',
             'paid_reference.regex' => 'Paid Reference contains invalid characters.',
 
+            'attachment.required' => 'Traffic Fine attachment is required.',
+            'attachment.file' => 'Please upload a valid attachment file.',
             'attachment.mimes' => 'Attachment must be a JPG, JPEG, PNG or PDF file.',
             'attachment.max' => 'Attachment cannot exceed 10 MB.',
         ]);
@@ -198,15 +201,11 @@ class TrafficFineController extends Controller
         }
 
         /*
-         * Upload attachment if provided.
+         * Upload mandatory attachment.
          */
-        if ($request->hasFile('attachment')) {
-            $validated['attachment'] = $request
-                ->file('attachment')
-                ->store('traffic-fines', 'public');
-        } else {
-            $validated['attachment'] = null;
-        }
+        $validated['attachment'] = $request
+            ->file('attachment')
+            ->store('traffic-fines', 'public');
 
         $fine = TrafficFine::create($validated);
 
@@ -266,7 +265,6 @@ class TrafficFineController extends Controller
             compact('fine', 'vehicles', 'drivers')
         );
     }
-
     /**
      * Update an existing traffic fine.
      */
