@@ -465,7 +465,9 @@
         <span>Remember me</span>
     </label>
 
-    <span class="forgot-link">Forgot password?</span>
+   <a href="{{ route('password.request') }}" class="forgot-link">
+    Forgot password?
+</a>
 </div>
 
 <button type="submit" class="login-btn">
