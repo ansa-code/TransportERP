@@ -5,7 +5,6 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 
 <style>
-
 .trip-form-page {
     width: 100%;
     max-width: 1100px;
@@ -189,7 +188,7 @@
     font-size: 12px;
 }
 
-.trip-approval-box {
+.trip-info-box {
     background: #eff6ff;
     color: #1e40af;
     border: 1px solid #bfdbfe;
@@ -200,7 +199,19 @@
     line-height: 1.5;
 }
 
-/* Flatpickr calendar styling */
+.trip-status-box {
+    background: #f8fafc;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 11px 12px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.trip-reason-group {
+    display: none;
+}
 
 .flatpickr-calendar {
     border-radius: 12px;
@@ -218,8 +229,6 @@
     border-color: #0d6efd;
 }
 
-/* Small calendar icon */
-
 .trip-datetime:not(.flatpickr-input) {
     padding-right: 38px !important;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18'/%3E%3C/svg%3E");
@@ -228,8 +237,6 @@
     background-size: 17px 17px;
     cursor: pointer;
 }
-
-/* Done button */
 
 .flatpickr-done-btn {
     display: block;
@@ -250,7 +257,6 @@
 }
 
 @media (max-width: 700px) {
-
     .trip-form-grid {
         grid-template-columns: 1fr;
     }
@@ -272,9 +278,7 @@
     .trip-save-btn {
         width: 100%;
     }
-
 }
-
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -282,55 +286,31 @@
 <div class="trip-form-page">
 
     <div class="trip-form-header">
-
-        <h1>
-            Edit Trip
-        </h1>
-
-        <p>
-            Update trip details, route, resources and billing information.
-        </p>
-
+        <h1>Edit Trip</h1>
+        <p>Update trip details, route, resources and billing information.</p>
     </div>
 
     @if($errors->any())
-
         <div class="trip-error-box">
-
-            <strong>
-                Please fix the following:
-            </strong>
-
+            <strong>Please fix the following:</strong>
             <ul>
-
                 @foreach($errors->all() as $error)
-
-                    <li>
-                        {{ $error }}
-                    </li>
-
+                    <li>{{ $error }}</li>
                 @endforeach
-
             </ul>
-
         </div>
-
     @endif
 
     @if($trip->status === 'Closed')
-
         <div class="trip-closed-box">
-
-            This trip is currently closed. Reopen permission is required
-            before editing it.
-
+            This trip is currently closed. Editing is restricted.
         </div>
-
     @endif
 
-    <div class="trip-approval-box">
-        Changes submitted for this Trip will require Admin approval.
-        The existing approved Trip details will remain unchanged until approval.
+    <div class="trip-info-box">
+        Normal trip details are saved directly without Admin approval.
+        Delivered, Cancelled and Suspended status requests require Admin approval.
+        Planned and Assigned trips move automatically according to the workflow.
     </div>
 
     <div class="trip-form-card">
@@ -342,7 +322,6 @@
         >
 
             @csrf
-
             @method('PUT')
 
             {{-- TRIP INFORMATION --}}
@@ -355,13 +334,9 @@
 
                 <div class="trip-form-grid">
 
-                    {{-- Trip Number --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Trip Number
-                        </label>
+                        <label class="trip-form-label">Trip Number</label>
 
                         <input
                             type="text"
@@ -376,26 +351,18 @@
 
                     </div>
 
-                    {{-- Assignment --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Assignment
-                        </label>
+                        <label class="trip-form-label">Assignment</label>
 
                         <select
                             name="assignment_id"
                             id="assignment_id"
                             class="trip-form-select"
                         >
-
-                            <option value="">
-                                Direct Trip — No Assignment
-                            </option>
+                            <option value="">Direct Trip — No Assignment</option>
 
                             @foreach($assignments as $assignment)
-
                                 <option
                                     value="{{ $assignment->id }}"
                                     data-client="{{ $assignment->client_id }}"
@@ -404,32 +371,19 @@
                                     data-rate="{{ $assignment->rate ?? '' }}"
                                     {{ old('assignment_id', $trip->assignment_id) == $assignment->id ? 'selected' : '' }}
                                 >
-
                                     {{ $assignment->assignment_no }}
-
-                                    —
-                                    {{ $assignment->client?->client_name ?? 'Client' }}
-
-                                    —
-                                    {{ $assignment->vehicle?->plate_number
-                                        ?? $assignment->vehicle?->vehicle_number
-                                        ?? 'Vehicle' }}
-
+                                    — {{ $assignment->client?->client_name ?? 'Client' }}
+                                    — {{ $assignment->vehicle?->plate_number ?? $assignment->vehicle?->vehicle_number ?? 'Vehicle' }}
                                 </option>
-
                             @endforeach
 
                         </select>
 
                     </div>
 
-                    {{-- Client --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Client *
-                        </label>
+                        <label class="trip-form-label">Client *</label>
 
                         <select
                             name="client_id"
@@ -437,60 +391,39 @@
                             class="trip-form-select"
                             required
                         >
-
-                            <option value="">
-                                Select Client
-                            </option>
+                            <option value="">Select Client</option>
 
                             @foreach($clients as $client)
-
                                 <option
                                     value="{{ $client->id }}"
                                     {{ old('client_id', $trip->client_id) == $client->id ? 'selected' : '' }}
                                 >
-
                                     {{ $client->client_name }}
-
                                 </option>
-
                             @endforeach
 
                         </select>
 
                     </div>
 
-                    {{-- Vehicle --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Vehicle / Number Plate *
-                        </label>
+                        <label class="trip-form-label">Vehicle / Number Plate</label>
 
                         <select
                             name="vehicle_id"
                             id="vehicle_id"
                             class="trip-form-select"
-                            required
                         >
-
-                            <option value="">
-                                Select Vehicle
-                            </option>
+                            <option value="">Select Vehicle</option>
 
                             @foreach($vehicles as $vehicle)
-
                                 <option
                                     value="{{ $vehicle->id }}"
                                     {{ old('vehicle_id', $trip->vehicle_id) == $vehicle->id ? 'selected' : '' }}
                                 >
-
-                                    {{ $vehicle->plate_number
-                                        ?? $vehicle->vehicle_number
-                                        ?? 'Vehicle #' . $vehicle->id }}
-
+                                    {{ $vehicle->plate_number ?? $vehicle->vehicle_number ?? 'Vehicle #' . $vehicle->id }}
                                 </option>
-
                             @endforeach
 
                         </select>
@@ -503,36 +436,24 @@
 
                     </div>
 
-                    {{-- Driver --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Driver *
-                        </label>
+                        <label class="trip-form-label">Driver</label>
 
                         <select
                             name="driver_id"
                             id="driver_id"
                             class="trip-form-select"
-                            required
                         >
-
-                            <option value="">
-                                Select Driver
-                            </option>
+                            <option value="">Select Driver</option>
 
                             @foreach($drivers as $driver)
-
                                 <option
                                     value="{{ $driver->id }}"
                                     {{ old('driver_id', $trip->driver_id) == $driver->id ? 'selected' : '' }}
                                 >
-
                                     {{ $driver->driver_name }}
-
                                 </option>
-
                             @endforeach
 
                         </select>
@@ -544,52 +465,17 @@
                         @enderror
 
                     </div>
-                    {{-- Status --}}
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Status *
-                        </label>
+                        <label class="trip-form-label">Current Status</label>
 
-                        <select
-                            name="status"
-                            class="trip-form-select"
-                            required
-                        >
-
-                            @if($trip->status === 'Pending')
-
-                                <option value="Pending" selected disabled>
-                                    Pending Admin Approval
-                                </option>
-
-                            @else
-
-                                @foreach([
-                                    'Planned',
-                                    'Assigned',
-                                    'In Transit',
-                                    'Delivered',
-                                    'Closed',
-                                    'Cancelled'
-                                ] as $tripStatus)
-
-                                    <option
-                                        value="{{ $tripStatus }}"
-                                        {{ old('status', $trip->status) === $tripStatus ? 'selected' : '' }}
-                                    >
-                                        {{ $tripStatus }}
-                                    </option>
-
-                                @endforeach
-
-                            @endif
-
-                        </select>
+                        <div class="trip-status-box">
+                            {{ $trip->status }}
+                        </div>
 
                         <div class="trip-form-help">
-                            Any status change will be subject to Admin approval.
+                            Planned, Assigned and In Transit status changes are handled automatically.
                         </div>
 
                     </div>
@@ -598,7 +484,7 @@
 
             </div>
 
-            {{-- DATE & ROUTE --}}
+            {{-- TRIP DATE & ROUTE --}}
 
             <div class="trip-form-section">
 
@@ -610,20 +496,13 @@
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Trip Start *
-                        </label>
+                        <label class="trip-form-label">Trip Start *</label>
 
                         <input
                             type="text"
                             name="trip_start"
                             id="trip_start"
-                            value="{{ old(
-                                'trip_start',
-                                $trip->trip_start
-                                    ? \Carbon\Carbon::parse($trip->trip_start)->format('Y-m-d H:i')
-                                    : ''
-                            ) }}"
+                            value="{{ old('trip_start', $trip->trip_start ? \Carbon\Carbon::parse($trip->trip_start)->format('Y-m-d H:i') : '') }}"
                             class="trip-form-input trip-datetime"
                             placeholder="Select trip start date & time"
                             autocomplete="off"
@@ -634,20 +513,13 @@
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Trip End
-                        </label>
+                        <label class="trip-form-label">Trip End</label>
 
                         <input
                             type="text"
                             name="trip_end"
                             id="trip_end"
-                            value="{{ old(
-                                'trip_end',
-                                $trip->trip_end
-                                    ? \Carbon\Carbon::parse($trip->trip_end)->format('Y-m-d H:i')
-                                    : ''
-                            ) }}"
+                            value="{{ old('trip_end', $trip->trip_end ? \Carbon\Carbon::parse($trip->trip_end)->format('Y-m-d H:i') : '') }}"
                             class="trip-form-input trip-datetime"
                             placeholder="Select trip end date & time"
                             autocomplete="off"
@@ -657,9 +529,7 @@
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Loading Point
-                        </label>
+                        <label class="trip-form-label">Loading Point *</label>
 
                         <input
                             type="text"
@@ -668,15 +538,14 @@
                             class="trip-form-input"
                             placeholder="Enter loading location"
                             maxlength="255"
+                            required
                         >
 
                     </div>
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Unloading Point
-                        </label>
+                        <label class="trip-form-label">Unloading Point *</label>
 
                         <input
                             type="text"
@@ -685,6 +554,7 @@
                             class="trip-form-input"
                             placeholder="Enter unloading location"
                             maxlength="255"
+                            required
                         >
 
                     </div>
@@ -692,7 +562,6 @@
                 </div>
 
             </div>
-
             {{-- BILLING --}}
 
             <div class="trip-form-section">
@@ -703,13 +572,9 @@
 
                 <div class="trip-form-grid">
 
-                    {{-- Rate --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Rate *
-                        </label>
+                        <label class="trip-form-label">Rate *</label>
 
                         <input
                             type="number"
@@ -725,13 +590,9 @@
 
                     </div>
 
-                    {{-- Freight Amount --}}
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">
-                            Freight Amount *
-                        </label>
+                        <label class="trip-form-label">Freight Amount *</label>
 
                         <input
                             type="number"
@@ -747,36 +608,30 @@
 
                     </div>
 
-                    {{-- POD File --}}
-
                     <div class="trip-form-group full-width">
 
-                        <label class="trip-form-label">
-                            POD File
-                        </label>
+                        <label class="trip-form-label">POD File</label>
 
                         <input
                             type="file"
                             name="pod_file"
+                            id="pod_file"
                             class="trip-form-input"
                             accept=".pdf,.jpg,.jpeg,.png"
                         >
 
                         @if($trip->pod_file)
-
                             <div class="trip-current-pod">
-
                                 <strong>Current POD:</strong>
 
                                 <a
                                     href="{{ asset('storage/' . $trip->pod_file) }}"
                                     target="_blank"
+                                    rel="noopener noreferrer"
                                 >
                                     View Current File
                                 </a>
-
                             </div>
-
                         @endif
 
                         <div class="trip-form-help">
@@ -786,13 +641,9 @@
 
                     </div>
 
-                    {{-- Remarks --}}
-
                     <div class="trip-form-group full-width">
 
-                        <label class="trip-form-label">
-                            Remarks
-                        </label>
+                        <label class="trip-form-label">Remarks</label>
 
                         <textarea
                             name="remarks"
@@ -805,48 +656,100 @@
                 </div>
 
             </div>
-            {{-- REOPEN CLOSED TRIP --}}
 
-            @if($trip->status === 'Closed')
+            {{-- SPECIAL STATUS REQUEST --}}
 
-                <div class="trip-form-section">
+            <div class="trip-form-section">
 
-                    <div class="trip-form-section-title">
-                        Closed Trip
-                    </div>
+                <div class="trip-form-section-title">
+                    Special Status Request
+                </div>
 
-                    <div class="trip-form-group">
+                <div class="trip-form-grid">
+
+                    <div class="trip-form-group full-width">
 
                         <label class="trip-form-label">
-                            Reopen Trip
+                            Request Status Change
                         </label>
 
-                        <label style="
-                            display:flex;
-                            align-items:center;
-                            gap:8px;
-                            color:#475569;
-                            font-size:12px;
-                            font-weight:600;
-                        ">
+                        <select
+                            name="status"
+                            id="status"
+                            class="trip-form-select"
+                        >
+                            <option value="">No status change — Save normal edits</option>
 
-                            <input
-                                type="checkbox"
-                                name="reopen"
-                                value="1"
+                            <option
+                                value="Delivered"
+                                {{ old('status') === 'Delivered' ? 'selected' : '' }}
                             >
+                                Delivered — Requires Admin Approval
+                            </option>
 
-                            Allow editing of this closed trip
+                            <option
+                                value="Cancelled"
+                                {{ old('status') === 'Cancelled' ? 'selected' : '' }}
+                            >
+                                Cancelled — Requires Admin Approval
+                            </option>
 
+                            <option
+                                value="Suspended"
+                                {{ old('status') === 'Suspended' ? 'selected' : '' }}
+                            >
+                                Suspended — Requires Admin Approval
+                            </option>
+                        </select>
+
+                        <div class="trip-form-help">
+                            Only select a status when requesting delivery, cancellation or suspension.
+                            These requests will be sent for Admin approval.
+                        </div>
+
+                    </div>
+
+                    <div
+                        class="trip-form-group full-width trip-reason-group"
+                        id="trip_reason_group"
+                    >
+
+                        <label class="trip-form-label">
+                            Reason *
                         </label>
+
+                        <textarea
+                            name="reason"
+                            id="reason"
+                            class="trip-form-textarea"
+                            maxlength="2000"
+                            placeholder="Enter the reason for cancellation or suspension..."
+                        >{{ old('reason') }}</textarea>
+
+                        <div class="trip-form-help">
+                            A reason is required for Cancelled and Suspended requests.
+                        </div>
+
+                    </div>
+
+                    <div
+                        class="trip-form-group full-width"
+                        id="trip_delivery_help"
+                        style="display:none;"
+                    >
+
+                        <div class="trip-info-box" style="margin-bottom:0;">
+                            A POD file is required when submitting a Delivered request.
+                            The Trip will become Delivered only after Admin approval.
+                        </div>
 
                     </div>
 
                 </div>
 
-            @endif
+            </div>
 
-            {{-- ACTIONS --}}
+            {{-- FORM ACTIONS --}}
 
             <div class="trip-form-actions">
 
@@ -860,8 +763,9 @@
                 <button
                     type="submit"
                     class="trip-save-btn"
+                    id="trip_submit_button"
                 >
-                    Submit For Approval
+                    Save Changes
                 </button>
 
             </div>
@@ -872,7 +776,7 @@
 
 </div>
 
-{{-- ASSIGNMENT AUTO-FILL AND CALENDAR --}}
+{{-- ASSIGNMENT AUTO-FILL, CALENDAR AND STATUS REQUEST HANDLING --}}
 
 <script>
 
@@ -946,52 +850,131 @@ document.addEventListener('DOMContentLoaded', function () {
     const freightInput =
         document.getElementById('freight_amount');
 
-    if (!assignmentSelect) {
-        return;
+    if (assignmentSelect) {
+
+        assignmentSelect.addEventListener('change', function () {
+
+            const selectedOption =
+                this.options[this.selectedIndex];
+
+            if (!this.value) {
+                return;
+            }
+
+            const clientId =
+                selectedOption.dataset.client;
+
+            const vehicleId =
+                selectedOption.dataset.vehicle;
+
+            const driverId =
+                selectedOption.dataset.driver;
+
+            const rate =
+                selectedOption.dataset.rate;
+
+            if (clientId && clientSelect) {
+                clientSelect.value = clientId;
+            }
+
+            if (vehicleId && vehicleSelect) {
+                vehicleSelect.value = vehicleId;
+            }
+
+            if (driverId && driverSelect) {
+                driverSelect.value = driverId;
+            }
+
+            if (rate && rateInput) {
+                rateInput.value = rate;
+            }
+
+            if (rate && freightInput) {
+                freightInput.value = rate;
+            }
+
+        });
+
     }
 
-    assignmentSelect.addEventListener('change', function () {
+    /*
+    |--------------------------------------------------------------------------
+    | SPECIAL STATUS REQUEST FIELDS
+    |--------------------------------------------------------------------------
+    */
 
-        const selectedOption =
-            this.options[this.selectedIndex];
+    const statusSelect =
+        document.getElementById('status');
 
-        if (!this.value) {
+    const reasonGroup =
+        document.getElementById('trip_reason_group');
+
+    const reasonInput =
+        document.getElementById('reason');
+
+    const deliveryHelp =
+        document.getElementById('trip_delivery_help');
+
+    const podInput =
+        document.getElementById('pod_file');
+
+    const submitButton =
+        document.getElementById('trip_submit_button');
+
+    function updateStatusFields() {
+
+        if (!statusSelect) {
             return;
         }
 
-        const clientId =
-            selectedOption.dataset.client;
+        const selectedStatus = statusSelect.value;
 
-        const vehicleId =
-            selectedOption.dataset.vehicle;
+        const requiresReason =
+            selectedStatus === 'Cancelled' ||
+            selectedStatus === 'Suspended';
 
-        const driverId =
-            selectedOption.dataset.driver;
+        const requiresDelivery =
+            selectedStatus === 'Delivered';
 
-        const rate =
-            selectedOption.dataset.rate;
-
-        if (clientId && clientSelect) {
-            clientSelect.value = clientId;
+        if (reasonGroup) {
+            reasonGroup.style.display =
+                requiresReason ? 'flex' : 'none';
         }
 
-        if (vehicleId && vehicleSelect) {
-            vehicleSelect.value = vehicleId;
+        if (reasonInput) {
+            reasonInput.required = requiresReason;
         }
 
-        if (driverId && driverSelect) {
-            driverSelect.value = driverId;
+        if (deliveryHelp) {
+            deliveryHelp.style.display =
+                requiresDelivery ? 'block' : 'none';
         }
 
-        if (rate && rateInput) {
-            rateInput.value = rate;
+        if (podInput) {
+            podInput.required = requiresDelivery;
         }
 
-        if (rate && freightInput) {
-            freightInput.value = rate;
+        if (submitButton) {
+
+            if (requiresDelivery) {
+                submitButton.textContent = 'Submit Delivered Request';
+            } else if (requiresReason) {
+                submitButton.textContent = 'Submit Status Request';
+            } else {
+                submitButton.textContent = 'Save Changes';
+            }
+
         }
 
-    });
+    }
+
+    if (statusSelect) {
+
+        statusSelect.addEventListener('change', updateStatusFields);
+
+        updateStatusFields();
+
+    }
 
 });
 

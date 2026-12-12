@@ -20,58 +20,66 @@ class ApprovalRequestController extends Controller
      * Check whether the logged-in user can review this request type.
      */
     private function canReview(ApprovalRequest $approvalRequest): bool
-    {
-        $user = Auth::user();
+{
+    $user = Auth::user();
 
-        if (!$user) {
-            return false;
-        }
-
-        if ($user->hasAnyRole(['admin', 'super-admin'])) {
-            return true;
-        }
-
-        $requestType = strtolower(trim($approvalRequest->request_type));
-
-        $financialTypes = [
-            'driver advance',
-            'expense',
-            'payroll',
-            'invoice',
-            'payment',
-        ];
-
-        $operationalTypes = [
-            'assignment',
-            'leave',
-            'trip',
-            'trips',
-            'document',
-            'document upload',
-        ];
-
-        if (
-            in_array($requestType, $financialTypes, true) &&
-            $user->hasAnyRole([
-                'finance-manager',
-                'finance_manager',
-            ])
-        ) {
-            return true;
-        }
-
-        if (
-            in_array($requestType, $operationalTypes, true) &&
-            $user->hasAnyRole([
-                'operations-manager',
-                'operations_manager',
-            ])
-        ) {
-            return true;
-        }
-
+    if (!$user) {
         return false;
     }
+
+    $requestType = strtolower(trim($approvalRequest->request_type));
+
+    $isSpecialWorkflowRequest =
+        in_array($requestType, ['assignment', 'trip', 'trips'], true)
+        && is_array($approvalRequest->changes)
+        && in_array(
+            $approvalRequest->changes['status'] ?? null,
+            ['Delivered', 'Cancelled', 'Suspended'],
+            true
+        );
+
+    // Special workflow requests are Admin / Super Admin only.
+    if ($isSpecialWorkflowRequest) {
+        return $user->hasAnyRole(['admin', 'super-admin']);
+    }
+
+    if ($user->hasAnyRole(['admin', 'super-admin'])) {
+        return true;
+    }
+
+    $financialTypes = [
+        'driver advance',
+        'expense',
+        'payroll',
+        'invoice',
+        'payment',
+    ];
+
+    $operationalTypes = [
+        'assignment',
+        'leave',
+        'trip',
+        'trips',
+        'document',
+        'document upload',
+    ];
+
+    if (
+        in_array($requestType, $financialTypes, true)
+        && $user->hasRole('accounts')
+    ) {
+        return true;
+    }
+
+    if (
+        in_array($requestType, $operationalTypes, true)
+        && $user->hasRole('operations')
+    ) {
+        return true;
+    }
+
+    return false;
+}
 
     /**
      * Ensure the logged-in user is an authorized reviewer.
@@ -174,6 +182,11 @@ class ApprovalRequestController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_if(
+    (int) $lockedRequest->requested_by === (int) Auth::id(),
+    403,
+    'You cannot review your own approval request.'
+);
             $this->ensureCanReview($lockedRequest);
 
             if ($lockedRequest->status !== 'Pending') {
@@ -223,6 +236,12 @@ class ApprovalRequestController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+                abort_if(
+    (int) $lockedRequest->requested_by === (int) Auth::id(),
+    403,
+    'You cannot review your own approval request.'
+);
+
             $this->ensureCanReview($lockedRequest);
 
             if ($lockedRequest->status !== 'Pending') {
@@ -256,6 +275,7 @@ class ApprovalRequestController extends Controller
             ->route('approval-requests.index')
             ->with('success', 'Request returned for correction successfully.');
     }
+
     /**
      * Apply approval to the linked record.
      */
@@ -406,6 +426,7 @@ class ApprovalRequestController extends Controller
                             'delivery_date',
                             'freight_amount',
                             'notes',
+                            'pod_file',
                         ]
                     );
                 } else {
@@ -419,8 +440,7 @@ class ApprovalRequestController extends Controller
                 }
 
                 break;
-
-            /*
+                /*
              * LEAVE
              */
             case 'Leave':
@@ -500,6 +520,8 @@ class ApprovalRequestController extends Controller
 
             /*
              * DOCUMENT UPLOAD
+             * Kept for historical approval requests.
+             * New document uploads will not use this workflow.
              */
             case 'Document':
             case 'Document Upload':
@@ -794,7 +816,6 @@ class ApprovalRequestController extends Controller
                 );
         }
     }
-
     /**
      * Safely apply approved edit-request changes.
      */
@@ -819,6 +840,18 @@ class ApprovalRequestController extends Controller
             422,
             'No valid changes were provided for approval.'
         );
+
+        /*
+         * Record the exact time when Admin approves delivery.
+         * This timestamp will be used for automatic closure
+         * after 24 hours.
+         */
+        if (
+            ($safeChanges['status'] ?? null) === 'Delivered'
+            && ($record instanceof Assignment || $record instanceof Trip)
+        ) {
+            $safeChanges['delivered_at'] = now();
+        }
 
         $record->update($safeChanges);
     }

@@ -144,7 +144,7 @@
         padding-left: 20px;
     }
 
-    .approval-notice {
+    .assignment-workflow-notice {
         margin: 0 22px 20px;
         padding: 14px 16px;
         border: 1px solid #b6d4fe;
@@ -155,7 +155,7 @@
         line-height: 1.6;
     }
 
-    .approval-notice strong {
+    .assignment-workflow-notice strong {
         display: block;
         margin-bottom: 4px;
     }
@@ -205,6 +205,7 @@
     }
 
     /* Pending Leave Confirmation Modal */
+
     .sick-leave-modal-overlay {
         position: fixed;
         inset: 0;
@@ -276,6 +277,7 @@
     }
 
     /* Assignment Date & Time Picker */
+
     .assignment-datetime:not(.flatpickr-input) {
         padding-right: 38px !important;
     }
@@ -316,7 +318,7 @@
             padding: 17px;
         }
 
-        .approval-notice {
+        .assignment-workflow-notice {
             margin-left: 17px;
             margin-right: 17px;
         }
@@ -348,15 +350,18 @@
 <div class="assignment-create-page">
 
     {{-- PAGE HEADER --}}
+
     <div class="assignment-form-header">
         <h1>Create Assignment</h1>
         <p>Create a long-running client allocation for a vehicle and driver</p>
     </div>
 
     {{-- VALIDATION SUMMARY --}}
+
     @if ($errors->any())
         <div class="assignment-validation-summary" role="alert">
             <strong>Please fix the following errors:</strong>
+
             <ul>
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -366,6 +371,7 @@
     @endif
 
     {{-- FORM CARD --}}
+
     <div class="assignment-form-card">
 
         <form
@@ -373,6 +379,7 @@
             action="{{ route('assignments.store') }}"
             method="POST"
         >
+
             @csrf
 
             <input
@@ -382,18 +389,26 @@
                 value="0"
             >
 
-            {{-- Approval workflow default status --}}
-            <input type="hidden" name="status" value="Planned">
+            {{-- STATUS IS CONTROLLED BY THE CONTROLLER --}}
 
             {{-- ASSIGNMENT INFORMATION --}}
+
             <div class="assignment-section">
-                <h2 class="assignment-section-title">Assignment Information</h2>
+
+                <h2 class="assignment-section-title">
+                    Assignment Information
+                </h2>
 
                 <div class="assignment-grid">
 
                     {{-- Assignment Number --}}
+
                     <div class="assignment-field">
-                        <label for="assignment_no_display">Assignment No.</label>
+
+                        <label for="assignment_no_display">
+                            Assignment No.
+                        </label>
+
                         <input
                             type="text"
                             id="assignment_no_display"
@@ -401,77 +416,165 @@
                             value="Auto Generated"
                             readonly
                         >
-                        <div class="assignment-help">Format: AST-ASG-YYYY-#####</div>
+
+                        <div class="assignment-help">
+                            Format: AST-ASG-YYYY-#####
+                        </div>
+
                     </div>
 
                     {{-- Client --}}
+
                     <div class="assignment-field">
+
                         <label for="client_id">
                             Client <span class="required-mark">*</span>
                         </label>
-                        <select id="client_id" name="client_id" class="assignment-select" required>
+
+                        <select
+                            id="client_id"
+                            name="client_id"
+                            class="assignment-select"
+                            required
+                        >
+
                             <option value="">Select Client</option>
+
                             @foreach($clients as $client)
-                                <option value="{{ $client->id }}" {{ old('client_id') == $client->id ? 'selected' : '' }}>
+                                <option
+                                    value="{{ $client->id }}"
+                                    {{ old('client_id') == $client->id ? 'selected' : '' }}
+                                >
                                     {{ $client->client_name }}
                                 </option>
                             @endforeach
+
                         </select>
+
                         @error('client_id')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Vehicle --}}
+
                     <div class="assignment-field">
+
                         <label for="vehicle_id">
-                            Vehicle <span class="required-mark">*</span>
+                            Vehicle
                         </label>
-                        <select id="vehicle_id" name="vehicle_id" class="assignment-select" required>
-                            <option value="">Select Vehicle</option>
+
+                        <select
+                            id="vehicle_id"
+                            name="vehicle_id"
+                            class="assignment-select"
+                        >
+
+                            <option value="">Select Vehicle (Optional)</option>
+
                             @foreach($vehicles as $vehicle)
-                                <option value="{{ $vehicle->id }}" {{ old('vehicle_id') == $vehicle->id ? 'selected' : '' }}>
+                                <option
+                                    value="{{ $vehicle->id }}"
+                                    {{ old('vehicle_id') == $vehicle->id ? 'selected' : '' }}
+                                >
                                     {{ $vehicle->plate_number ?? 'No Plate' }}
                                 </option>
                             @endforeach
+
                         </select>
+
                         @error('vehicle_id')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
+                        <div class="assignment-help">
+                            Vehicle can be assigned now or added later.
+                        </div>
+
                     </div>
 
                     {{-- Driver --}}
+
                     <div class="assignment-field">
+
                         <label for="driver_id">
-                            Driver <span class="required-mark">*</span>
+                            Driver
                         </label>
-                        <select id="driver_id" name="driver_id" class="assignment-select" required>
-                            <option value="">Select Driver</option>
+
+                        <select
+                            id="driver_id"
+                            name="driver_id"
+                            class="assignment-select"
+                        >
+
+                            <option value="">Select Driver (Optional)</option>
+
                             @foreach($drivers as $driver)
-                                <option value="{{ $driver->id }}" {{ old('driver_id') == $driver->id ? 'selected' : '' }}>
+                                <option
+                                    value="{{ $driver->id }}"
+                                    {{ old('driver_id') == $driver->id ? 'selected' : '' }}
+                                >
                                     {{ $driver->driver_name }}
                                 </option>
                             @endforeach
+
                         </select>
+
                         @error('driver_id')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
+                        <div class="assignment-help">
+                            Driver can be assigned now or added later.
+                        </div>
+
+                    </div>
+
+                    {{-- Initial Status --}}
+
+                    <div class="assignment-field">
+
+                        <label>
+                            Initial Status
+                        </label>
+
+                        <input
+                            type="text"
+                            class="assignment-input assignment-readonly"
+                            value="Automatically Determined"
+                            readonly
+                        >
+
+                        <div class="assignment-help">
+                            Both Driver and Vehicle selected: Assigned.
+                            If either is missing: Planned.
+                        </div>
+
                     </div>
 
                 </div>
+
             </div>
 
             {{-- CONTRACT AND RATE --}}
+
             <div class="assignment-section">
-                <h2 class="assignment-section-title">Contract &amp; Rate</h2>
+
+                <h2 class="assignment-section-title">
+                    Contract &amp; Rate
+                </h2>
 
                 <div class="assignment-grid">
 
                     {{-- Start Date --}}
+
                     <div class="assignment-field">
+
                         <label for="start_date">
                             Start Date <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="date"
                             id="start_date"
@@ -480,16 +583,21 @@
                             class="assignment-input"
                             required
                         >
+
                         @error('start_date')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- End Date --}}
+
                     <div class="assignment-field">
+
                         <label for="end_date">
                             End Date <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="date"
                             id="end_date"
@@ -498,16 +606,21 @@
                             class="assignment-input"
                             required
                         >
+
                         @error('end_date')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Rate --}}
+
                     <div class="assignment-field">
+
                         <label for="rate">
                             Rate <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="number"
                             step="0.01"
@@ -520,97 +633,203 @@
                             placeholder="0.00"
                             required
                         >
+
                         @error('rate')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Rate Basis --}}
+
                     <div class="assignment-field">
+
                         <label for="rate_basis">
                             Rate Basis <span class="required-mark">*</span>
                         </label>
-                        <select id="rate_basis" name="rate_basis" class="assignment-select" required>
+
+                        <select
+                            id="rate_basis"
+                            name="rate_basis"
+                            class="assignment-select"
+                            required
+                        >
+
                             <option value="">Select Rate Basis</option>
-                            <option value="Per Day" {{ old('rate_basis') === 'Per Day' ? 'selected' : '' }}>Per Day</option>
-                            <option value="Per Month" {{ old('rate_basis', 'Per Month') === 'Per Month' ? 'selected' : '' }}>Per Month</option>
-                            <option value="Per Trip" {{ old('rate_basis') === 'Per Trip' ? 'selected' : '' }}>Per Trip</option>
-                            <option value="Fixed" {{ old('rate_basis') === 'Fixed' ? 'selected' : '' }}>Fixed</option>
-                            <option value="Custom" {{ old('rate_basis') === 'Custom' ? 'selected' : '' }}>Custom</option>
+
+                            <option
+                                value="Per Day"
+                                {{ old('rate_basis') === 'Per Day' ? 'selected' : '' }}
+                            >
+                                Per Day
+                            </option>
+
+                            <option
+                                value="Per Month"
+                                {{ old('rate_basis', 'Per Month') === 'Per Month' ? 'selected' : '' }}
+                            >
+                                Per Month
+                            </option>
+
+                            <option
+                                value="Per Trip"
+                                {{ old('rate_basis') === 'Per Trip' ? 'selected' : '' }}
+                            >
+                                Per Trip
+                            </option>
+
+                            <option
+                                value="Fixed"
+                                {{ old('rate_basis') === 'Fixed' ? 'selected' : '' }}
+                            >
+                                Fixed
+                            </option>
+
+                            <option
+                                value="Custom"
+                                {{ old('rate_basis') === 'Custom' ? 'selected' : '' }}
+                            >
+                                Custom
+                            </option>
+
                         </select>
+
                         @error('rate_basis')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Fuel Rule --}}
+
                     <div class="assignment-field full-width">
+
                         <label for="fuel_rule">Fuel Rule</label>
-                        <select id="fuel_rule" name="fuel_rule" class="assignment-select">
+
+                        <select
+                            id="fuel_rule"
+                            name="fuel_rule"
+                            class="assignment-select"
+                        >
+
                             <option value="">Select Fuel Rule</option>
-                            <option value="Included" {{ old('fuel_rule') === 'Included' ? 'selected' : '' }}>Included</option>
-                            <option value="AL SHAQRA Cost" {{ old('fuel_rule') === 'AL SHAQRA Cost' ? 'selected' : '' }}>AL SHAQRA Cost</option>
-                            <option value="Client Reimbursable" {{ old('fuel_rule') === 'Client Reimbursable' ? 'selected' : '' }}>Client Reimbursable</option>
-                            <option value="Client Direct" {{ old('fuel_rule') === 'Client Direct' ? 'selected' : '' }}>Client Direct</option>
+
+                            <option
+                                value="Included"
+                                {{ old('fuel_rule') === 'Included' ? 'selected' : '' }}
+                            >
+                                Included
+                            </option>
+
+                            <option
+                                value="AL SHAQRA Cost"
+                                {{ old('fuel_rule') === 'AL SHAQRA Cost' ? 'selected' : '' }}
+                            >
+                                AL SHAQRA Cost
+                            </option>
+
+                            <option
+                               value="Client Reimbursable"
+                                {{ old('fuel_rule') === 'Client Reimbursable' ? 'selected' : '' }}
+                            >
+                                Client Reimbursable
+                            </option>
+
+                            <option
+                                value="Client Direct"
+                                {{ old('fuel_rule') === 'Client Direct' ? 'selected' : '' }}
+                            >
+                                Client Direct
+                            </option>
+
                         </select>
+
                         @error('fuel_rule')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                 </div>
-            </div>
 
+            </div>
             {{-- REMARKS --}}
+
             <div class="assignment-section">
-                <h2 class="assignment-section-title">Remarks</h2>
+
+                <h2 class="assignment-section-title">
+                    Remarks
+                </h2>
 
                 <div class="assignment-grid">
+
                     <div class="assignment-field full-width">
+
                         <label for="remarks">Remarks</label>
+
                         <textarea
                             id="remarks"
                             name="remarks"
                             class="assignment-textarea"
                             placeholder="Add assignment remarks..."
                         >{{ old('remarks') }}</textarea>
+
                         @error('remarks')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
+
                 </div>
+
             </div>
+
             {{-- LOADING, DELIVERY AND FREIGHT --}}
+
             <div class="assignment-section">
-                <h2 class="assignment-section-title">Loading &amp; Delivery</h2>
+
+                <h2 class="assignment-section-title">
+                    Loading &amp; Delivery
+                </h2>
 
                 <div class="assignment-grid">
 
                     {{-- Loading Date & Time --}}
+
                     <div class="assignment-field">
+
                         <label for="loading_date">
-                            Loading Date &amp; Time <span class="required-mark">*</span>
+                            Loading Date &amp; Time
+                            <span class="required-mark">*</span>
                         </label>
+
                         <input
-                            type="text"
-                            id="loading_date"
-                            name="loading_date"
-                            value="{{ old('loading_date') }}"
-                            class="assignment-input assignment-datetime"
-                            placeholder="Select loading date & time"
-                            autocomplete="off"
-                            required
-                        >
+    type="text"
+    id="loading_date"
+    name="loading_date"
+    value="{{ old('loading_date') }}"
+    class="assignment-input assignment-datetime"
+    placeholder="Select loading date & time"
+    autocomplete="off"
+    readonly
+    required
+>
+
                         @error('loading_date')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Delivery Date & Time --}}
+
                     <div class="assignment-field">
+
                         <label for="delivery_date">
-                            Delivery Date &amp; Time <span class="required-mark">*</span>
+                            Delivery Date &amp; Time
+                            <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="text"
                             id="delivery_date"
@@ -621,17 +840,25 @@
                             autocomplete="off"
                             required
                         >
+
                         <div class="assignment-help">
                             Delivery can be at the loading time or a later date and time.
                         </div>
+
                         @error('delivery_date')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Freight Amount --}}
+
                     <div class="assignment-field">
-                        <label for="freight_amount">Freight Amount</label>
+
+                        <label for="freight_amount">
+                            Freight Amount
+                        </label>
+
                         <input
                             type="number"
                             step="0.01"
@@ -643,14 +870,19 @@
                             class="assignment-input"
                             placeholder="0.00"
                         >
+
                         @error('freight_amount')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Notes --}}
+
                     <div class="assignment-field">
+
                         <label for="notes">Notes</label>
+
                         <input
                             type="text"
                             id="notes"
@@ -659,23 +891,40 @@
                             class="assignment-input"
                             placeholder="Additional notes"
                         >
+
                         @error('notes')
                             <div class="assignment-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                 </div>
+
             </div>
 
-            {{-- APPROVAL NOTICE --}}
-            <div class="approval-notice">
-                <strong>Pending Admin Approval</strong>
-                This assignment will be submitted for Admin/Super Admin
-                approval. It will become active as Planned only after approval.
+            {{-- AUTOMATIC WORKFLOW NOTICE --}}
+
+            <div class="assignment-workflow-notice">
+
+                <strong>Automatic Assignment Workflow</strong>
+
+                This assignment will be created without Admin approval.
+
+                If both Driver and Vehicle are selected, its initial status
+                will automatically be Assigned.
+
+                If either Driver or Vehicle is missing, its initial status
+                will automatically be Planned.
+
+                The status will be updated automatically according to
+                the assignment workflow.
+
             </div>
 
             {{-- FORM ACTIONS --}}
+
             <div class="assignment-form-actions">
+
                 <a
                     href="{{ route('assignments.index') }}"
                     class="assignment-back-btn"
@@ -683,16 +932,23 @@
                     ← Back
                 </a>
 
-                <button type="submit" class="assignment-save-btn">
-                    Submit For Approval
+                <button
+                    type="submit"
+                    class="assignment-save-btn"
+                >
+                    Create Assignment
                 </button>
+
             </div>
 
         </form>
+
     </div>
 
     {{-- PENDING LEAVE CONFIRMATION MODAL --}}
+
     @if(session('pending_sick_leave_warning'))
+
         <div
             class="sick-leave-modal-overlay"
             id="pendingSickLeaveModal"
@@ -700,6 +956,7 @@
             aria-modal="true"
             aria-labelledby="sickLeaveModalTitle"
         >
+
             <div class="sick-leave-modal">
 
                 <h3 id="sickLeaveModalTitle">
@@ -717,19 +974,23 @@
                 </p>
 
                 <ul class="sick-leave-date-list">
+
                     @foreach(session('pending_sick_leave_warning') as $leave)
+
                         <li>
                             <strong>{{ $leave['leave_type'] }} Leave:</strong>
                             {{ $leave['start_date'] }}
                             to
                             {{ $leave['end_date'] }}
                         </li>
+
                     @endforeach
+
                 </ul>
 
                 <p>
-                    Do you want to proceed with submitting this assignment
-                    for approval despite the pending leave request?
+                    Do you want to proceed with creating this assignment
+                    despite the pending leave request?
                 </p>
 
                 <p>
@@ -757,13 +1018,17 @@
                     </button>
 
                 </div>
+
             </div>
+
         </div>
+
     @endif
 
 </div>
 
 {{-- FLATPICKR DATE & TIME PICKER --}}
+
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
 <script>
@@ -779,7 +1044,7 @@ document.addEventListener('DOMContentLoaded', function () {
             altFormat: "d-m-Y h:i K",
             time_24hr: false,
             minuteIncrement: 5,
-            allowInput: true,
+            allowInput: false,
             disableMobile: true,
             clickOpens: true,
 
@@ -796,7 +1061,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 instance.calendarContainer.appendChild(doneButton);
+
             }
+
         });
 
     } else {
@@ -808,36 +1075,65 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
-{{-- EXISTING PENDING LEAVE CONFIRMATION SCRIPT --}}
+{{-- PENDING LEAVE CONFIRMATION SCRIPT --}}
+
 @if(session('pending_sick_leave_warning'))
+
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const modal = document.getElementById('pendingSickLeaveModal');
-            const form = document.getElementById('assignmentCreateForm');
-            const confirmButton = document.getElementById('confirmSickLeaveAssignment');
-            const cancelButton = document.getElementById('cancelSickLeaveConfirmation');
-            const confirmationInput = document.getElementById('confirm_pending_sick_leave');
 
-            if (!modal || !form || !confirmButton || !cancelButton || !confirmationInput) {
+            const modal =
+                document.getElementById('pendingSickLeaveModal');
+
+            const form =
+                document.getElementById('assignmentCreateForm');
+
+            const confirmButton =
+                document.getElementById('confirmSickLeaveAssignment');
+
+            const cancelButton =
+                document.getElementById('cancelSickLeaveConfirmation');
+
+            const confirmationInput =
+                document.getElementById('confirm_pending_sick_leave');
+
+            if (
+                !modal ||
+                !form ||
+                !confirmButton ||
+                !cancelButton ||
+                !confirmationInput
+            ) {
                 return;
             }
 
             // No: close the warning without submitting the assignment.
+
             cancelButton.addEventListener('click', function () {
+
                 modal.remove();
+
                 confirmationInput.value = '0';
+
             });
 
             // Yes: explicitly confirm and submit the original form again.
+
             confirmButton.addEventListener('click', function () {
+
                 confirmationInput.value = '1';
+
                 confirmButton.disabled = true;
+
                 confirmButton.textContent = 'Processing...';
 
                 form.requestSubmit();
+
             });
+
         });
     </script>
+
 @endif
 
 @endsection

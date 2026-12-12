@@ -16,26 +16,48 @@ class ApprovalNotificationService
     {
         $requestType = strtolower(trim($request->request_type));
 
-        $reviewRoles = match ($requestType) {
-            'driver advance' => [
-                'finance-manager',
-                'finance_manager',
-            ],
+        $changes = $request->changes;
 
-            'trip', 'trips', 'assignment', 'document',
-            'document upload', 'leave' => [
-                'operations-manager',
-                'operations_manager',
-            ],
+        $requestedStatus = is_array($changes)
+            ? ($changes['status'] ?? null)
+            : null;
 
-            default => [],
-        };
+        // Special Assignment / Trip workflow requests
+        // must be reviewed only by Admin or Super Admin.
+        $isSpecialWorkflowRequest =
+            in_array($requestType, ['assignment', 'trip', 'trips'], true)
+            && in_array(
+                $requestedStatus,
+                ['Delivered', 'Cancelled', 'Suspended'],
+                true
+            );
+
+        if ($isSpecialWorkflowRequest) {
+            $reviewRoles = [];
+        } else {
+            $reviewRoles = match ($requestType) {
+                'driver advance' => [
+                    'accounts',
+                    'finance-manager',
+                    'finance_manager',
+                ],
+
+                'trip', 'trips', 'assignment', 'document',
+                'document upload', 'leave' => [
+                    'operations',
+                    'operations-manager',
+                    'operations_manager',
+                ],
+
+                default => [],
+            };
+        }
 
         // Admin and Super Admin can review every request.
-        $roles = array_merge(
+        $roles = array_unique(array_merge(
             ['admin', 'super-admin'],
             $reviewRoles
-        );
+        ));
 
         $recipients = User::query()
             ->whereHas('roles', function ($query) use ($roles) {

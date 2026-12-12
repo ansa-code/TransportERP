@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class AssignmentController extends Controller
 {
@@ -68,26 +69,13 @@ class AssignmentController extends Controller
 
         $assignments = (clone $baseQuery)->latest()->get();
 
-        $plannedAssignments = (clone $baseQuery)
-            ->where('status', 'Planned')->latest()->get();
-
-        $assignedAssignments = (clone $baseQuery)
-            ->where('status', 'Assigned')->latest()->get();
-
-        $inTransitAssignments = (clone $baseQuery)
-            ->where('status', 'In Transit')->latest()->get();
-
-        $deliveredAssignments = (clone $baseQuery)
-            ->where('status', 'Delivered')->latest()->get();
-
-        $closedAssignments = (clone $baseQuery)
-            ->where('status', 'Closed')->latest()->get();
-
-        $cancelledAssignments = (clone $baseQuery)
-            ->where('status', 'Cancelled')->latest()->get();
-
-        $suspendedAssignments = (clone $baseQuery)
-            ->where('status', 'Suspended')->latest()->get();
+        $plannedAssignments = (clone $baseQuery)->where('status', 'Planned')->latest()->get();
+        $assignedAssignments = (clone $baseQuery)->where('status', 'Assigned')->latest()->get();
+        $inTransitAssignments = (clone $baseQuery)->where('status', 'In Transit')->latest()->get();
+        $deliveredAssignments = (clone $baseQuery)->where('status', 'Delivered')->latest()->get();
+        $closedAssignments = (clone $baseQuery)->where('status', 'Closed')->latest()->get();
+        $cancelledAssignments = (clone $baseQuery)->where('status', 'Cancelled')->latest()->get();
+        $suspendedAssignments = (clone $baseQuery)->where('status', 'Suspended')->latest()->get();
 
         $clients = Client::where('status', 'Active')
             ->orderBy('client_name')
@@ -159,15 +147,24 @@ class AssignmentController extends Controller
             $this->assignmentValidationMessages()
         );
 
-        $validated['status'] = 'Pending';
+        // A new request is Planned unless both resources are selected.
+        $validated['status'] = (
+            !empty($validated['driver_id'])
+            && !empty($validated['vehicle_id'])
+        ) ? 'Assigned' : 'Planned';
 
         $replacementNotice = $this->resolveApprovedLeaveReplacement($validated);
 
-        $licenseWarning = app(DriverLicenseValidationService::class)
-            ->check(
-                $validated['driver_id'],
-                $validated['start_date']
-            );
+        // Validate licence only when a driver has been selected.
+        $licenseWarning = null;
+
+        if (!empty($validated['driver_id'])) {
+            $licenseWarning = app(DriverLicenseValidationService::class)
+                ->check(
+                    $validated['driver_id'],
+                    $validated['start_date']
+                );
+        }
 
         $pendingLeaves = $this->checkLeaveConflicts(
             $validated,
@@ -183,26 +180,11 @@ class AssignmentController extends Controller
 
         $validated['assignment_no'] = $this->generateAssignmentNumber();
 
-        $assignment = DB::transaction(function () use ($validated) {
-            $assignment = Assignment::create($validated);
-
-            ApprovalRequest::create([
-                'request_type' => 'Assignment',
-                'requestable_id' => $assignment->id,
-                'requestable_type' => Assignment::class,
-                'requested_by' => auth()->id(),
-                'reason' => $validated['remarks']
-                    ?? $validated['notes']
-                    ?? 'New Assignment submitted for approval.',
-                'status' => 'Pending',
-            ]);
-
-            return $assignment;
-        });
+        $assignment = Assignment::create($validated);
 
         session()->forget('pending_sick_leave_confirmation');
 
-        $description = "Created assignment {$assignment->assignment_no} and submitted it for approval.";
+        $description = "Created assignment {$assignment->assignment_no} with status {$assignment->status}.";
 
         if ($replacementNotice !== null) {
             $description .= ' ' . $replacementNotice;
@@ -222,12 +204,15 @@ class AssignmentController extends Controller
             description: $description
         );
 
-        $successMessage = $replacementNotice
-            ? $replacementNotice . ' Assignment submitted for Admin approval.'
-            : 'Assignment submitted for Admin approval successfully!';
+        $successMessage = $assignment->status === 'Assigned'
+            ? 'Assignment created and automatically marked as Assigned.'
+            : 'Assignment created successfully in Planned status.';
 
-        $redirect = redirect('/assignments')
-            ->with('success', $successMessage);
+        if ($replacementNotice !== null) {
+            $successMessage .= ' ' . $replacementNotice;
+        }
+
+        $redirect = redirect('/assignments')->with('success', $successMessage);
 
         if ($licenseWarning) {
             $redirect->with('warning', $licenseWarning);
@@ -242,9 +227,13 @@ class AssignmentController extends Controller
      */
     private function resolveApprovedLeaveReplacement(array &$data): ?string
     {
+        if (empty($data['driver_id'])) {
+            return null;
+        }
+
         $status = $data['status'] ?? 'Planned';
 
-        if (in_array($status, ['Closed', 'Cancelled'], true)) {
+        if (in_array($status, ['Closed', 'Cancelled', 'Suspended'], true)) {
             return null;
         }
 
@@ -314,16 +303,13 @@ class AssignmentController extends Controller
 
         $replacementAssignmentConflict = Assignment::query()
             ->where('driver_id', $replacementDriverId)
-            ->where(function ($query) {
-                $query->whereNull('status')
-                    ->orWhereIn('status', [
-                        'Planned',
-                        'Assigned',
-                        'In Transit',
-                        'Delivered',
-                        'Suspended',
-                    ]);
-            })
+            ->whereIn('status', [
+                'Planned',
+                'Assigned',
+                'In Transit',
+                'Delivered',
+                'Suspended',
+            ])
             ->whereNotNull('loading_date')
             ->whereNotNull('delivery_date')
             ->where('loading_date', '<=', $data['delivery_date'])
@@ -338,7 +324,6 @@ class AssignmentController extends Controller
         }
 
         $replacementDriverName = $replacementDriver->driver_name;
-
         $data['driver_id'] = $replacementDriverId;
 
         return "The selected driver is on leave during this period. This assignment will be transferred to the designated replacement driver: {$replacementDriverName}.";
@@ -348,8 +333,8 @@ class AssignmentController extends Controller
     {
         return [
             'client_id' => ['required', 'exists:clients,id'],
-            'vehicle_id' => ['required', 'exists:vehicles,id'],
-            'driver_id' => ['required', 'exists:drivers,id'],
+            'vehicle_id' => ['nullable', 'exists:vehicles,id'],
+            'driver_id' => ['nullable', 'exists:drivers,id'],
 
             'start_date' => ['required', 'date'],
             'end_date' => [
@@ -388,18 +373,20 @@ class AssignmentController extends Controller
                 ]),
             ],
 
-            'status' => [
-                $isUpdate ? 'required' : 'nullable',
-                Rule::in([
-                    'Planned',
-                    'Assigned',
-                    'In Transit',
-                    'Delivered',
-                    'Closed',
-                    'Cancelled',
-                    'Suspended',
-                ]),
-            ],
+            // Accept the form value, but the controller controls the actual status.
+'status' => [
+    'sometimes',
+    'nullable',
+    Rule::in([
+        'Planned',
+        'Assigned',
+        'In Transit',
+        'Delivered',
+        'Closed',
+        'Cancelled',
+        'Suspended',
+    ]),
+],
 
             'remarks' => ['nullable', 'string'],
             'pickup_location' => ['nullable', 'string'],
@@ -433,9 +420,7 @@ class AssignmentController extends Controller
         return [
             'client_id.required' => 'Please select a client.',
             'client_id.exists' => 'The selected client is invalid or no longer exists.',
-            'vehicle_id.required' => 'Please select a vehicle.',
             'vehicle_id.exists' => 'The selected vehicle is invalid or no longer exists.',
-            'driver_id.required' => 'Please select a driver.',
             'driver_id.exists' => 'The selected driver is invalid or no longer exists.',
 
             'start_date.required' => 'Please select the assignment start date.',
@@ -453,12 +438,10 @@ class AssignmentController extends Controller
             'rate_basis.required' => 'Please select a rate basis.',
             'rate_basis.in' => 'Please select a valid rate basis.',
             'fuel_rule.in' => 'Please select a valid fuel rule.',
-            'status.required' => 'Please select an assignment status.',
-            'status.in' => 'Please select a valid assignment status.',
 
-            'loading_date.required' => 'Please select the Loading Date and Time. This field is required for vehicle and driver allocation.',
+            'loading_date.required' => 'Please select the Loading Date and Time.',
             'loading_date.date_format' => 'Please enter a valid Loading Date and Time.',
-            'delivery_date.required' => 'Please select the Delivery Date and Time. This field is required for vehicle and driver allocation.',
+            'delivery_date.required' => 'Please select the Delivery Date and Time.',
             'delivery_date.date_format' => 'Please enter a valid Delivery Date and Time.',
             'delivery_date.after_or_equal' => 'Delivery Date and Time cannot be before the Loading Date and Time.',
 
@@ -468,17 +451,15 @@ class AssignmentController extends Controller
             'freight_amount.regex' => 'Freight amount can have up to 8 digits before the decimal and 2 decimal places.',
         ];
     }
-    /**
-     * Validate Leave conflicts against the operational assignment period.
+/**
+     * Validate leave conflicts against the operational assignment period.
      */
     private function checkLeaveConflicts(
         array $data,
         Request $request,
         string $context
     ) {
-        $status = $data['status'] ?? 'Planned';
-
-        if (in_array($status, ['Closed', 'Cancelled'], true)) {
+        if (empty($data['driver_id'])) {
             session()->forget('pending_sick_leave_confirmation');
             return collect();
         }
@@ -520,7 +501,7 @@ class AssignmentController extends Controller
             throw ValidationException::withMessages([
                 'driver_id' => 'This driver has Approved Leave covering the selected operational dates: '
                     . $leaveDetails
-                    . '. You cannot assign this driver during approved leave. Please choose another driver or change the Loading Date and Delivery Date.',
+                    . '. Please choose another driver or change the operational dates.',
             ]);
         }
 
@@ -576,42 +557,57 @@ class AssignmentController extends Controller
         return $pendingLeaves;
     }
 
+    /**
+     * Validate duplicate and overlapping driver/vehicle allocations.
+     */
     private function validateAssignmentConflicts(
         array $data,
         ?int $ignoreId = null
     ): void {
         $duplicateQuery = Assignment::query()
             ->where('client_id', $data['client_id'])
-            ->where('vehicle_id', $data['vehicle_id'])
-            ->where('driver_id', $data['driver_id'])
             ->where('loading_date', $data['loading_date'])
             ->where('delivery_date', $data['delivery_date'])
-            ->where(function ($query) {
-                $query->whereNull('status')
-                    ->orWhere('status', '!=', 'Cancelled');
-            });
+            ->where(function ($query) use ($data) {
+                if (!empty($data['driver_id'])) {
+                    $query->where('driver_id', $data['driver_id']);
+                }
+
+                if (!empty($data['vehicle_id'])) {
+                    if (!empty($data['driver_id'])) {
+                        $query->orWhere('vehicle_id', $data['vehicle_id']);
+                    } else {
+                        $query->where('vehicle_id', $data['vehicle_id']);
+                    }
+                }
+            })
+            ->whereNotIn('status', ['Cancelled']);
 
         if ($ignoreId !== null) {
             $duplicateQuery->where('id', '!=', $ignoreId);
         }
 
-        if ($duplicateQuery->exists()) {
-            throw ValidationException::withMessages([
-                'client_id' => 'This assignment already exists for the selected driver, vehicle, client, Loading Date and Delivery Date.',
-            ]);
-        }
+        if (
+    (!empty($data['driver_id']) || !empty($data['vehicle_id']))
+    && $duplicateQuery->exists()
+) {
+    $errorField = !empty($data['driver_id'])
+        ? 'driver_id'
+        : 'vehicle_id';
+
+    throw ValidationException::withMessages([
+        $errorField => 'An assignment already exists for the selected resource and operational dates.',
+    ]);
+}
 
         $overlapQuery = Assignment::query()
-            ->where(function ($query) {
-                $query->whereNull('status')
-                    ->orWhereIn('status', [
-                        'Planned',
-                        'Assigned',
-                        'In Transit',
-                        'Delivered',
-                        'Suspended',
-                    ]);
-            })
+            ->whereIn('status', [
+                'Planned',
+                'Assigned',
+                'In Transit',
+                'Delivered',
+                'Suspended',
+            ])
             ->whereNotNull('loading_date')
             ->whereNotNull('delivery_date')
             ->where('loading_date', '<=', $data['delivery_date'])
@@ -621,28 +617,32 @@ class AssignmentController extends Controller
             $overlapQuery->where('id', '!=', $ignoreId);
         }
 
-        $driverConflict = (clone $overlapQuery)
-            ->where('driver_id', $data['driver_id'])
-            ->exists();
+        if (!empty($data['driver_id'])) {
+            $driverConflict = (clone $overlapQuery)
+                ->where('driver_id', $data['driver_id'])
+                ->exists();
 
-        if ($driverConflict) {
-            throw ValidationException::withMessages([
-                'driver_id' => 'This driver already has an assignment during the selected operational period (Loading Date to Delivery Date). Please choose another driver or change the operational dates.',
-            ]);
+            if ($driverConflict) {
+                throw ValidationException::withMessages([
+                    'driver_id' => 'This driver already has an assignment during the selected operational period.',
+                ]);
+            }
         }
 
-        $vehicleConflict = (clone $overlapQuery)
-            ->where('vehicle_id', $data['vehicle_id'])
-            ->exists();
+        if (!empty($data['vehicle_id'])) {
+            $vehicleConflict = (clone $overlapQuery)
+                ->where('vehicle_id', $data['vehicle_id'])
+                ->exists();
 
-        if ($vehicleConflict) {
-            throw ValidationException::withMessages([
-                'vehicle_id' => 'This vehicle is already allocated during the selected operational period (Loading Date to Delivery Date). Please choose another vehicle or change the operational dates.',
-            ]);
+            if ($vehicleConflict) {
+                throw ValidationException::withMessages([
+                    'vehicle_id' => 'This vehicle is already allocated during the selected operational period.',
+                ]);
+            }
         }
     }
 
-    private function generateAssignmentNumber()
+    private function generateAssignmentNumber(): string
     {
         $year = now()->format('Y');
         $prefix = "AST-ASG-{$year}-";
@@ -672,7 +672,6 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail($id);
 
-        // Delivered and Closed assignments cannot be edited.
         if (in_array($assignment->status, ['Delivered', 'Closed'], true)) {
             return redirect('/assignments')->with(
                 'error',
@@ -680,7 +679,6 @@ class AssignmentController extends Controller
             );
         }
 
-        // Prevent another edit while an approval request is pending.
         $hasPendingRequest = ApprovalRequest::where(
             'requestable_type',
             Assignment::class
@@ -692,7 +690,7 @@ class AssignmentController extends Controller
         if ($hasPendingRequest) {
             return redirect('/assignments')->with(
                 'error',
-                'This assignment already has a pending approval request. Please wait for Admin review.'
+                'This assignment already has a pending approval request.'
             );
         }
 
@@ -723,7 +721,6 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail($id);
 
-        // Delivered and Closed assignments cannot be updated.
         if (in_array($assignment->status, ['Delivered', 'Closed'], true)) {
             return redirect('/assignments')->with(
                 'error',
@@ -731,7 +728,6 @@ class AssignmentController extends Controller
             );
         }
 
-        // Do not allow multiple pending edit requests for one assignment.
         $hasPendingRequest = ApprovalRequest::where(
             'requestable_type',
             Assignment::class
@@ -743,23 +739,103 @@ class AssignmentController extends Controller
         if ($hasPendingRequest) {
             return redirect('/assignments')->with(
                 'error',
-                'This assignment already has a pending approval request. Please wait for Admin review.'
+                'This assignment already has a pending approval request.'
             );
         }
+
+        $requestedStatus = $request->input('status');
+
+        /*
+         * Special status transitions require approval.
+         */
+        if (in_array($requestedStatus, ['Cancelled', 'Suspended'], true)) {
+            $validated = $request->validate([
+                'status' => ['required', Rule::in(['Cancelled', 'Suspended'])],
+                'reason' => ['required', 'string', 'max:2000'],
+            ]);
+
+            ApprovalRequest::create([
+                'request_type' => 'Assignment',
+                'requestable_id' => $assignment->id,
+                'requestable_type' => Assignment::class,
+                'requested_by' => auth()->id(),
+                'reason' => $validated['reason'],
+                'changes' => [
+                    'status' => $validated['status'],
+                ],
+                'status' => 'Pending',
+            ]);
+
+            return redirect('/assignments')->with(
+                'success',
+                'Status change submitted for Admin approval.'
+            );
+        }
+
+        /*
+         * Delivered status requires a POD file and Admin approval.
+         */
+        if ($requestedStatus === 'Delivered') {
+            $validated = $request->validate([
+                'status' => ['required', Rule::in(['Delivered'])],
+                'pod_file' => [
+                    'required',
+                    'file',
+                    'mimes:pdf,jpg,jpeg,png',
+                    'max:5120',
+                ],
+                'reason' => ['nullable', 'string', 'max:2000'],
+            ]);
+
+            $path = $request->file('pod_file')
+                ->store('assignments/pod', 'public');
+
+            try {
+                ApprovalRequest::create([
+                    'request_type' => 'Assignment',
+                    'requestable_id' => $assignment->id,
+                    'requestable_type' => Assignment::class,
+                    'requested_by' => auth()->id(),
+                    'reason' => $validated['reason']
+                        ?? 'Proof of Delivery submitted for approval.',
+                    'changes' => [
+                        'status' => 'Delivered',
+                        'pod_file' => $path,
+                    ],
+                    'status' => 'Pending',
+                ]);
+            } catch (\Throwable $e) {
+                Storage::disk('public')->delete($path);
+                throw $e;
+            }
+
+            return redirect('/assignments')->with(
+                'success',
+                'Proof of Delivery submitted. Assignment will be marked Delivered after Admin approval.'
+            );
+        }
+
+        /*
+         * Normal edits are saved directly.
+         * Status is controlled by the workflow.
+         */
+        $request->request->remove('status');
 
         $validated = $request->validate(
             $this->assignmentValidationRules(true),
             $this->assignmentValidationMessages()
         );
 
-        // Preserve existing driver licence validation.
-        $licenseWarning = app(DriverLicenseValidationService::class)
-            ->check(
-                $validated['driver_id'],
-                $validated['start_date']
-            );
+        $licenseWarning = null;
 
-        // Preserve Pending Leave confirmation workflow.
+        if (!empty($validated['driver_id'])) {
+            $licenseWarning = app(DriverLicenseValidationService::class)
+                ->check(
+                    $validated['driver_id'],
+                    $validated['start_date']
+                );
+        }
+
         $pendingLeaves = $this->checkLeaveConflicts(
             $validated,
             $request,
@@ -770,131 +846,43 @@ class AssignmentController extends Controller
             return $pendingLeaves;
         }
 
-        // Preserve driver and vehicle conflict validation.
         $this->validateAssignmentConflicts(
             $validated,
             (int) $assignment->id
         );
 
         /*
-         * Build only the fields that have actually changed.
-         * The original Assignment will remain unchanged until approval.
-         */
-        $allowedFields = [
-            'client_id',
-            'vehicle_id',
-            'driver_id',
-            'start_date',
-            'end_date',
-            'rate',
-            'rate_basis',
-            'fuel_rule',
-            'status',
-            'remarks',
-            'pickup_location',
-            'drop_location',
-            'loading_date',
-            'delivery_date',
-            'freight_amount',
-            'notes',
-        ];
+ * Only Planned and Assigned assignments can automatically
+ * switch between these two statuses when resources change.
+ * In Transit and other statuses must remain unchanged.
+ */
+if (in_array($assignment->status, ['Planned', 'Assigned'], true)) {
+    $validated['status'] = (
+        !empty($validated['driver_id'])
+        && !empty($validated['vehicle_id'])
+    ) ? 'Assigned' : 'Planned';
+} else {
+    $validated['status'] = $assignment->status;
+}
 
-        $changes = [];
+        $oldValues = $assignment->getOriginal();
 
-        foreach ($allowedFields as $field) {
-            if (!array_key_exists($field, $validated)) {
-                continue;
-            }
-
-            $newValue = $validated[$field];
-            $oldValue = $assignment->{$field};
-
-            if (in_array($field, ['start_date', 'end_date'], true)) {
-                $oldValue = $oldValue
-                    ? \Illuminate\Support\Carbon::parse($oldValue)->format('Y-m-d')
-                    : null;
-
-                $newValue = $newValue
-                    ? \Illuminate\Support\Carbon::parse($newValue)->format('Y-m-d')
-                    : null;
-            }
-
-            if (in_array($field, ['loading_date', 'delivery_date'], true)) {
-                $oldValue = $oldValue
-                    ? \Illuminate\Support\Carbon::parse($oldValue)->format('Y-m-d H:i')
-                    : null;
-
-                $newValue = $newValue
-                    ? \Illuminate\Support\Carbon::parse($newValue)->format('Y-m-d H:i')
-                    : null;
-            }
-
-            if (in_array($field, ['rate', 'freight_amount'], true)) {
-                $oldValue = $oldValue !== null
-                    ? number_format((float) $oldValue, 2, '.', '')
-                    : null;
-
-                $newValue = $newValue !== null
-                    ? number_format((float) $newValue, 2, '.', '')
-                    : null;
-            }
-
-            if ((string) ($oldValue ?? '') !== (string) ($newValue ?? '')) {
-                $changes[$field] = $validated[$field] ?? null;
-            }
-        }
-
-        if (empty($changes)) {
-            session()->forget('pending_sick_leave_confirmation');
-
-            return redirect('/assignments')->with(
-                'info',
-                'No changes were detected in this assignment.'
-            );
-        }
-
-        // Create the approval request without modifying the original Assignment.
-        $approvalRequest = DB::transaction(function () use (
-            $assignment,
-            $changes,
-            $validated
-        ) {
-            return ApprovalRequest::create([
-                'request_type' => 'Assignment',
-                'requestable_id' => $assignment->id,
-                'requestable_type' => Assignment::class,
-                'requested_by' => auth()->id(),
-                'reason' => $validated['remarks']
-                    ?? $validated['notes']
-                    ?? 'Assignment changes submitted for approval.',
-                'changes' => $changes,
-                'status' => 'Pending',
-            ]);
-        });
+        $assignment->update($validated);
 
         session()->forget('pending_sick_leave_confirmation');
 
-        $description = "Submitted changes for assignment {$assignment->assignment_no} for Admin approval.";
-
-        if ($pendingLeaves->isNotEmpty()) {
-            $leaveTypes = $pendingLeaves->pluck('leave_type')
-                ->unique()
-                ->implode(', ');
-
-            $description .= " Pending leave conflict confirmation recorded: {$leaveTypes}.";
-        }
-
-        $this->activityLogService->created(
+        $this->activityLogService->updated(
             module: 'Assignments',
             subject: $assignment,
-            description: $description
+            oldValues: $oldValues,
+            newValues: $assignment->getAttributes(),
+            description: "Updated assignment {$assignment->assignment_no}."
         );
 
-        $redirect = redirect('/assignments')
-            ->with(
-                'success',
-                'Assignment changes submitted for Admin approval successfully!'
-            );
+        $redirect = redirect('/assignments')->with(
+            'success',
+            'Assignment updated successfully.'
+        );
 
         if ($licenseWarning) {
             $redirect->with('warning', $licenseWarning);
@@ -922,7 +910,6 @@ class AssignmentController extends Controller
             );
         }
 
-        // Do not delete an assignment while an approval request is pending.
         $hasPendingRequest = ApprovalRequest::where(
             'requestable_type',
             Assignment::class
@@ -947,6 +934,10 @@ class AssignmentController extends Controller
             oldValues: $oldValues,
             description: "Deleted assignment {$assignmentNo}."
         );
+
+        if ($assignment->pod_file) {
+            Storage::disk('public')->delete($assignment->pod_file);
+        }
 
         $assignment->delete();
 

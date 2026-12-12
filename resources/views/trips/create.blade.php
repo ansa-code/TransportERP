@@ -167,8 +167,6 @@
     padding-left: 18px;
 }
 
-/* Flatpickr calendar styling */
-
 .flatpickr-calendar {
     border-radius: 12px;
     box-shadow: 0 8px 25px rgba(15,23,42,.15);
@@ -185,8 +183,6 @@
     border-color: #0d6efd;
 }
 
-/* Small calendar icon */
-
 .trip-datetime:not(.flatpickr-input) {
     padding-right: 38px !important;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18'/%3E%3C/svg%3E");
@@ -195,8 +191,6 @@
     background-size: 17px 17px;
     cursor: pointer;
 }
-
-/* Done button inside calendar */
 
 .flatpickr-done-btn {
     display: block;
@@ -310,7 +304,7 @@
                         </select>
 
                         <div class="trip-form-help">
-                            Select an active assignment to auto-fill client, vehicle and driver.
+                            Select an assignment to auto-fill client, vehicle and driver where available.
                         </div>
 
                     </div>
@@ -342,13 +336,12 @@
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">Vehicle / Number Plate *</label>
+                        <label class="trip-form-label">Vehicle / Number Plate</label>
 
                         <select
                             name="vehicle_id"
                             id="vehicle_id"
                             class="trip-form-select"
-                            required
                         >
                             <option value="">Select Vehicle</option>
 
@@ -373,13 +366,12 @@
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">Driver *</label>
+                        <label class="trip-form-label">Driver</label>
 
                         <select
                             name="driver_id"
                             id="driver_id"
                             class="trip-form-select"
-                            required
                         >
                             <option value="">Select Driver</option>
 
@@ -402,21 +394,20 @@
 
                     </div>
 
-                    {{-- STATUS IS SET BY THE SYSTEM --}}
+                    {{-- SYSTEM CONTROLLED INITIAL STATUS --}}
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">Status</label>
-
-                        <input type="hidden" name="status" value="Planned">
+                        <label class="trip-form-label">Initial Status</label>
 
                         <div class="trip-form-input"
-                             style="background:#fff7ed; color:#9a3412; border-color:#fed7aa; font-weight:700;">
-                            Pending Admin Approval
+                             style="background:#f0f9ff; color:#075985; border-color:#bae6fd; font-weight:700;">
+                            Automatically Assigned
                         </div>
 
                         <div class="trip-form-help">
-                            Trip status will be set to Planned after admin approval.
+                            Trip will be Planned if driver or vehicle is missing.
+                            It will automatically become Assigned when both are selected.
                         </div>
 
                     </div>
@@ -467,10 +458,9 @@
                         >
 
                     </div>
-
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">Loading Point</label>
+                        <label class="trip-form-label">Loading Point *</label>
 
                         <input
                             type="text"
@@ -479,13 +469,14 @@
                             class="trip-form-input"
                             placeholder="Enter loading location"
                             maxlength="255"
+                            required
                         >
 
                     </div>
 
                     <div class="trip-form-group">
 
-                        <label class="trip-form-label">Unloading Point</label>
+                        <label class="trip-form-label">Unloading Point *</label>
 
                         <input
                             type="text"
@@ -494,6 +485,7 @@
                             class="trip-form-input"
                             placeholder="Enter unloading location"
                             maxlength="255"
+                            required
                         >
 
                     </div>
@@ -501,6 +493,7 @@
                 </div>
 
             </div>
+
             {{-- BILLING --}}
 
             <div class="trip-form-section">
@@ -604,6 +597,7 @@
     </div>
 
 </div>
+
 {{-- ASSIGNMENT AUTO-FILL AND CALENDAR --}}
 
 <script>

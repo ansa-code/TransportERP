@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ApprovalRequest;
 use App\Models\Client;
 use App\Models\Document;
 use App\Models\Driver;
@@ -10,7 +9,6 @@ use App\Models\Vehicle;
 use App\Models\Vendor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -188,14 +186,13 @@ class DocumentController extends Controller
         ));
     }
 
+    /**
+     * Upload a document directly without approval.
+     */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'document_type' => [
-                'required',
-                'string',
-                'max:100',
-            ],
+            'document_type' => ['required', 'string', 'max:100'],
             'document_number' => [
                 'nullable',
                 'string',
@@ -206,10 +203,7 @@ class DocumentController extends Controller
                 'required',
                 'in:vehicle,driver,client,vendor',
             ],
-            'related_id' => [
-                'required',
-                'integer',
-            ],
+            'related_id' => ['required', 'integer'],
             'issue_date' => [
                 'nullable',
                 'required_with:expiry_date',
@@ -226,20 +220,14 @@ class DocumentController extends Controller
                 'mimes:pdf,jpg,jpeg,png,webp,doc,docx',
                 'max:10240',
             ],
-            'notes' => [
-                'nullable',
-                'string',
-            ],
+            'notes' => ['nullable', 'string'],
         ], [
             'document_number.regex' =>
                 'Document Number may contain only letters, numbers, spaces, slashes, dots, underscores, hyphens and #.',
-
             'document_number.max' =>
                 'Document Number cannot exceed 150 characters.',
-
             'issue_date.required_with' =>
                 'Issue Date is required when an Expiry Date is entered.',
-
             'expiry_date.after' =>
                 'Expiry Date must be later than Issue Date.',
         ]);
@@ -267,34 +255,26 @@ class DocumentController extends Controller
             DB::transaction(function () use (
                 $validated,
                 $file,
-                $filePath
+                $filePath,
+                $modelClass
             ) {
                 $document = Document::create([
                     'document_type' => $validated['document_type'],
                     'document_number' => $validated['document_number'] ?? null,
                     'issue_date' => $validated['issue_date'] ?? null,
                     'expiry_date' => $validated['expiry_date'] ?? null,
-                    'related_type' => $this->resolveRelatedModel(
-                        $validated['related_type']
-                    ),
+                    'related_type' => $modelClass,
                     'related_id' => $validated['related_id'],
                     'file_path' => $filePath,
                     'original_file_name' => $file->getClientOriginalName(),
                     'file_mime_type' => $file->getClientMimeType(),
-                    'status' => 'pending',
+                    'status' => 'active',
                     'version' => 1,
-                    'is_current' => false,
+                    'is_current' => true,
                     'notes' => $validated['notes'] ?? null,
                 ]);
 
-                ApprovalRequest::create([
-                    'request_type' => 'Document',
-                    'requestable_type' => Document::class,
-                    'requestable_id' => $document->id,
-                    'requested_by' => Auth::id(),
-                    'reason' => 'New document upload requires admin approval.',
-                    'status' => 'Pending',
-                ]);
+                $this->syncRelatedExpiry($document);
             });
         } catch (\Throwable $exception) {
             Storage::disk('public')->delete($filePath);
@@ -303,10 +283,7 @@ class DocumentController extends Controller
 
         return redirect()
             ->route('documents.index')
-            ->with(
-                'success',
-                'Document uploaded successfully and submitted for Admin Approval.'
-            );
+            ->with('success', 'Document uploaded successfully.');
     }
 
     public function show(Document $document): View
@@ -353,16 +330,15 @@ class DocumentController extends Controller
         ));
     }
 
+    /**
+     * Update document details directly without approval.
+     */
     public function update(
         Request $request,
         Document $document
     ): RedirectResponse {
         $validated = $request->validate([
-            'document_type' => [
-                'required',
-                'string',
-                'max:100',
-            ],
+            'document_type' => ['required', 'string', 'max:100'],
             'document_number' => [
                 'nullable',
                 'string',
@@ -373,10 +349,7 @@ class DocumentController extends Controller
                 'required',
                 'in:vehicle,driver,client,vendor',
             ],
-            'related_id' => [
-                'required',
-                'integer',
-            ],
+            'related_id' => ['required', 'integer'],
             'issue_date' => [
                 'nullable',
                 'required_with:expiry_date',
@@ -387,20 +360,14 @@ class DocumentController extends Controller
                 'date',
                 'after:issue_date',
             ],
-            'notes' => [
-                'nullable',
-                'string',
-            ],
+            'notes' => ['nullable', 'string'],
         ], [
             'document_number.regex' =>
                 'Document Number may contain only letters, numbers, spaces, slashes, dots, underscores, hyphens and #.',
-
             'document_number.max' =>
                 'Document Number cannot exceed 150 characters.',
-
             'issue_date.required_with' =>
                 'Issue Date is required when an Expiry Date is entered.',
-
             'expiry_date.after' =>
                 'Expiry Date must be later than Issue Date.',
         ]);
@@ -410,22 +377,6 @@ class DocumentController extends Controller
             422,
             'Only the current document can be edited.'
         );
-
-        $pendingRequestExists = ApprovalRequest::where(
-            'requestable_type',
-            Document::class
-        )
-            ->where('requestable_id', $document->id)
-            ->where('status', 'Pending')
-            ->exists();
-
-        if ($pendingRequestExists) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'approval' => 'A pending approval request already exists for this document.',
-                ]);
-        }
 
         $modelClass = $this->resolveRelatedModel(
             $validated['related_type']
@@ -443,59 +394,31 @@ class DocumentController extends Controller
             'Selected related record does not exist.'
         );
 
-        $newValues = [
-            'document_type' => $validated['document_type'],
-            'document_number' => $validated['document_number'] ?? null,
-            'issue_date' => $validated['issue_date'] ?? null,
-            'expiry_date' => $validated['expiry_date'] ?? null,
-            'related_type' => $modelClass,
-            'related_id' => (int) $validated['related_id'],
-            'notes' => $validated['notes'] ?? null,
-        ];
+        DB::transaction(function () use (
+            $validated,
+            $document,
+            $modelClass
+        ) {
+            $document->update([
+                'document_type' => $validated['document_type'],
+                'document_number' => $validated['document_number'] ?? null,
+                'issue_date' => $validated['issue_date'] ?? null,
+                'expiry_date' => $validated['expiry_date'] ?? null,
+                'related_type' => $modelClass,
+                'related_id' => (int) $validated['related_id'],
+                'notes' => $validated['notes'] ?? null,
+            ]);
 
-        $changes = [];
-
-        foreach ($newValues as $field => $value) {
-            $oldValue = $document->{$field};
-
-            if ($field === 'issue_date' || $field === 'expiry_date') {
-                $oldValue = $oldValue
-                    ? \Carbon\Carbon::parse($oldValue)->format('Y-m-d')
-                    : null;
-            }
-
-            if ($field === 'related_id') {
-                $oldValue = (int) $oldValue;
-            }
-
-            if ($oldValue != $value) {
-                $changes[$field] = $value;
-            }
-        }
-
-        if (empty($changes)) {
-            return redirect()
-                ->route('documents.show', $document)
-                ->with('info', 'No changes were made to the document.');
-        }
-
-        ApprovalRequest::create([
-            'request_type' => 'Document',
-            'requestable_type' => Document::class,
-            'requestable_id' => $document->id,
-            'requested_by' => Auth::id(),
-            'reason' => 'Document details update requires admin approval.',
-            'changes' => $changes,
-            'status' => 'Pending',
-        ]);
+            $this->syncRelatedExpiry($document->fresh());
+        });
 
         return redirect()
             ->route('documents.show', $document)
-            ->with(
-                'success',
-                'Document changes submitted for Admin Approval. The current document remains unchanged until approval.'
-            );
+            ->with('success', 'Document updated successfully.');
     }
+    /**
+     * Replace a document directly and activate the new version.
+     */
     public function replace(
         Request $request,
         Document $document
@@ -523,20 +446,14 @@ class DocumentController extends Controller
                 'date',
                 'after:issue_date',
             ],
-            'notes' => [
-                'nullable',
-                'string',
-            ],
+            'notes' => ['nullable', 'string'],
         ], [
             'document_number.regex' =>
                 'Document Number may contain only letters, numbers, spaces, slashes, dots, underscores, hyphens and #.',
-
             'document_number.max' =>
                 'Document Number cannot exceed 150 characters.',
-
             'issue_date.required_with' =>
                 'Issue Date is required when an Expiry Date is entered.',
-
             'expiry_date.after' =>
                 'Expiry Date must be later than Issue Date.',
         ]);
@@ -547,27 +464,34 @@ class DocumentController extends Controller
             'Only the current document can be replaced.'
         );
 
-        // Validate the final expiry date, including the inherited value.
+        $finalExpiryDate = $validated['expiry_date']
+            ?? $document->expiry_date;
+
+        $finalIssueDate = $validated['issue_date']
+            ?? $document->issue_date;
+
+        if (
+            $finalExpiryDate
+            && $finalIssueDate
+            && \Carbon\Carbon::parse($finalExpiryDate)->lessThanOrEqualTo(
+                \Carbon\Carbon::parse($finalIssueDate)
+            )
+        ) {
+            throw ValidationException::withMessages([
+                'expiry_date' => [
+                    'Expiry Date must be later than Issue Date.',
+                ],
+            ]);
+        }
+
         $this->validateTrackedDocument(
             $document->document_type,
             $document->related_type,
-            $validated['expiry_date'] ?? $document->expiry_date
+            $finalExpiryDate
         );
 
-        $rootDocumentId = $document->parent_document_id ?: $document->id;
-
-        $pendingReplacementExists = Document::where(
-            'parent_document_id',
-            $rootDocumentId
-        )
-            ->where('status', 'pending')
-            ->exists();
-
-        if ($pendingReplacementExists) {
-            return back()->withErrors([
-                'file' => 'A replacement for this document is already waiting for Admin Approval.',
-            ]);
-        }
+        $rootDocumentId = $document->parent_document_id
+            ?: $document->id;
 
         $file = $request->file('file');
         $filePath = $file->store('documents', 'public');
@@ -578,8 +502,14 @@ class DocumentController extends Controller
                 $validated,
                 $file,
                 $filePath,
-                $rootDocumentId
+                $rootDocumentId,
+                $finalExpiryDate,
+                $finalIssueDate
             ) {
+                $root = Document::whereKey($rootDocumentId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
                 $latestVersion = Document::where(function ($query) use (
                     $rootDocumentId
                 ) {
@@ -589,17 +519,25 @@ class DocumentController extends Controller
 
                 $newVersion = ((int) $latestVersion) + 1;
 
+                // Previous current version becomes archived.
+                Document::where(function ($query) use ($rootDocumentId) {
+                    $query->where('id', $rootDocumentId)
+                        ->orWhere('parent_document_id', $rootDocumentId);
+                })
+                    ->where('is_current', true)
+                    ->update([
+                        'is_current' => false,
+                        'status' => 'archived',
+                    ]);
+
                 $newDocument = Document::create([
                     'document_type' => $document->document_type,
 
                     'document_number' => $validated['document_number']
                         ?? $document->document_number,
 
-                    'issue_date' => $validated['issue_date']
-                        ?? $document->issue_date,
-
-                    'expiry_date' => $validated['expiry_date']
-                        ?? $document->expiry_date,
+                    'issue_date' => $finalIssueDate,
+                    'expiry_date' => $finalExpiryDate,
 
                     'related_type' => $document->related_type,
                     'related_id' => $document->related_id,
@@ -608,23 +546,16 @@ class DocumentController extends Controller
                     'original_file_name' => $file->getClientOriginalName(),
                     'file_mime_type' => $file->getClientMimeType(),
 
-                    'status' => 'pending',
+                    'status' => 'active',
                     'parent_document_id' => $rootDocumentId,
                     'version' => $newVersion,
-                    'is_current' => false,
+                    'is_current' => true,
 
                     'notes' => $validated['notes']
                         ?? $document->notes,
                 ]);
 
-                ApprovalRequest::create([
-                    'request_type' => 'Document',
-                    'requestable_type' => Document::class,
-                    'requestable_id' => $newDocument->id,
-                    'requested_by' => Auth::id(),
-                    'reason' => 'Document replacement requires admin approval.',
-                    'status' => 'Pending',
-                ]);
+                $this->syncRelatedExpiry($newDocument);
             });
         } catch (\Throwable $exception) {
             Storage::disk('public')->delete($filePath);
@@ -632,10 +563,10 @@ class DocumentController extends Controller
         }
 
         return redirect()
-            ->route('documents.show', $document)
+            ->route('documents.show', $document->fresh())
             ->with(
                 'success',
-                'Replacement uploaded and submitted for Admin Approval. The existing approved version remains current until approval.'
+                'Document replaced successfully. The new version is now active.'
             );
     }
 
@@ -693,7 +624,6 @@ class DocumentController extends Controller
             default => null,
         };
 
-        // Other document types retain their existing behavior.
         if ($expectedModel === null) {
             return;
         }
@@ -717,12 +647,117 @@ class DocumentController extends Controller
         if (blank($expiryDate)) {
             throw ValidationException::withMessages([
                 'expiry_date' => [
-                    'Expiry Date is required for this document type. Please enter a valid expiry date before submitting it for approval.',
+                    'Expiry Date is required for this document type. Please enter a valid expiry date.',
                 ],
             ]);
         }
     }
 
+    /**
+     * Synchronize approved/current document expiry with Vehicle or Driver.
+     */
+    private function syncRelatedExpiry(Document $document): void
+    {
+        $type = strtolower(trim($document->document_type));
+        $expiryDate = $document->expiry_date;
+
+        $registrationTypes = [
+            'registration',
+            'vehicle registration',
+            'truck registration',
+        ];
+
+        $insuranceTypes = [
+            'insurance',
+            'vehicle insurance',
+        ];
+
+        $licenseTypes = [
+            'license',
+            'driver license',
+            'driving license',
+        ];
+
+        $visaTypes = ['visa'];
+
+        if (in_array($type, $registrationTypes, true)) {
+            $vehicle = $document->related;
+
+            abort_unless(
+                $vehicle instanceof Vehicle,
+                422,
+                'Registration document must be linked to a valid vehicle.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'Registration expiry date is missing.'
+            );
+
+            $vehicle->update([
+                'registration_expiry' => $expiryDate->toDateString(),
+            ]);
+        } elseif (in_array($type, $insuranceTypes, true)) {
+            $vehicle = $document->related;
+
+            abort_unless(
+                $vehicle instanceof Vehicle,
+                422,
+                'Insurance document must be linked to a valid vehicle.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'Insurance expiry date is missing.'
+            );
+
+            $vehicle->update([
+                'insurance_expiry' => $expiryDate->toDateString(),
+            ]);
+        } elseif (in_array($type, $licenseTypes, true)) {
+            $driver = $document->related;
+
+            abort_unless(
+                $driver instanceof Driver,
+                422,
+                'License document must be linked to a valid driver.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'License expiry date is missing.'
+            );
+
+            $driver->update([
+                'license_expiry' => $expiryDate->toDateString(),
+            ]);
+        } elseif (in_array($type, $visaTypes, true)) {
+            $driver = $document->related;
+
+            abort_unless(
+                $driver instanceof Driver,
+                422,
+                'Visa document must be linked to a valid driver.'
+            );
+
+            abort_unless(
+                $expiryDate,
+                422,
+                'Visa expiry date is missing.'
+            );
+
+            $driver->update([
+                'visa_expiry' => $expiryDate->toDateString(),
+            ]);
+        }
+    }
+
+    /**
+     * Resolve the selected related model.
+     */
     private function resolveRelatedModel(string $type): string
     {
         return match ($type) {

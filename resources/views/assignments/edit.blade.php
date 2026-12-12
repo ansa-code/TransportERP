@@ -69,8 +69,8 @@
     .form-control,
     .form-select {
         width: 100%;
-        height: 44px;
-        padding: 0 13px;
+        min-height: 44px;
+        padding: 10px 13px;
         border: 1px solid #ced4da;
         border-radius: 8px;
         background: #ffffff;
@@ -128,7 +128,7 @@
         padding-left: 20px;
     }
 
-    .approval-notice {
+    .workflow-notice {
         margin-bottom: 20px;
         padding: 14px 16px;
         border: 1px solid #b6d4fe;
@@ -139,9 +139,33 @@
         line-height: 1.6;
     }
 
-    .approval-notice strong {
+    .workflow-notice strong {
         display: block;
         margin-bottom: 4px;
+    }
+
+    .status-display {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        padding: 0 13px;
+        border: 1px solid #ced4da;
+        border-radius: 8px;
+        background: #f1f5f9;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 700;
+        box-sizing: border-box;
+    }
+
+    .current-pod {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .current-pod strong {
+        color: #334155;
     }
 
     .form-actions {
@@ -188,9 +212,8 @@
         background: #0b5ed7;
     }
 
-    /* Assignment Date & Time Picker */
-    .assignment-datetime:not(.flatpickr-input) {
-        padding-right: 38px !important;
+    .reason-group {
+        display: none;
     }
 
     .flatpickr-calendar {
@@ -216,7 +239,12 @@
         background: #0b5ed7;
     }
 
+    .assignment-datetime:not(.flatpickr-input) {
+        padding-right: 38px !important;
+    }
+
     /* Pending Leave Confirmation Modal */
+
     .sick-leave-modal-overlay {
         position: fixed;
         inset: 0;
@@ -326,15 +354,18 @@
 <div class="assignment-edit-page">
 
     {{-- HEADER --}}
+
     <div class="assignment-edit-header">
         <h1>Edit Assignment</h1>
-        <p>Update assignment allocation, dates, billing and status</p>
+        <p>Update assignment allocation, dates and billing information</p>
     </div>
 
-    {{-- TOP VALIDATION SUMMARY --}}
+    {{-- VALIDATION SUMMARY --}}
+
     @if ($errors->any())
         <div class="validation-summary" role="alert">
             <strong>Please fix the following errors:</strong>
+
             <ul>
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -343,23 +374,29 @@
         </div>
     @endif
 
-    {{-- APPROVAL NOTICE --}}
-    <div class="approval-notice">
-        <strong>Admin Approval Required</strong>
-        Your assignment changes, including status changes, will be
-        submitted for Admin/Super Admin approval. The existing assignment
-        will remain unchanged until the request is approved.
+    {{-- WORKFLOW NOTICE --}}
+
+    <div class="workflow-notice">
+        <strong>Assignment Workflow</strong>
+
+        Normal assignment edits are saved directly without Admin approval.
+        Delivered, Cancelled and Suspended status requests require Admin approval.
+        Planned and Assigned transitions are handled automatically.
     </div>
 
     {{-- FORM --}}
+
     <div class="assignment-form-card">
+
         <div class="assignment-form-body">
 
             <form
                 id="assignmentEditForm"
                 action="{{ route('assignments.update', $assignment->id) }}"
                 method="POST"
+                enctype="multipart/form-data"
             >
+
                 @csrf
                 @method('PUT')
 
@@ -373,10 +410,13 @@
                 <div class="assignment-grid">
 
                     {{-- Assignment Number --}}
+
                     <div class="form-group">
+
                         <label class="form-label" for="assignment_no_display">
                             Assignment No.
                         </label>
+
                         <input
                             type="text"
                             id="assignment_no_display"
@@ -384,16 +424,30 @@
                             value="{{ $assignment->assignment_no ?? '-' }}"
                             readonly
                         >
-                        <div class="form-help">Auto-generated assignment number</div>
+
+                        <div class="form-help">
+                            Auto-generated assignment number
+                        </div>
+
                     </div>
 
                     {{-- Client --}}
+
                     <div class="form-group">
+
                         <label for="client_id" class="form-label">
                             Client <span class="required-mark">*</span>
                         </label>
-                        <select name="client_id" id="client_id" class="form-select" required>
+
+                        <select
+                            name="client_id"
+                            id="client_id"
+                            class="form-select"
+                            required
+                        >
+
                             <option value="">Select Client</option>
+
                             @foreach($clients as $client)
                                 <option
                                     value="{{ $client->id }}"
@@ -402,19 +456,31 @@
                                     {{ $client->client_name }}
                                 </option>
                             @endforeach
+
                         </select>
+
                         @error('client_id')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Vehicle --}}
+
                     <div class="form-group">
+
                         <label for="vehicle_id" class="form-label">
-                            Vehicle / Truck <span class="required-mark">*</span>
+                            Vehicle / Truck
                         </label>
-                        <select name="vehicle_id" id="vehicle_id" class="form-select" required>
-                            <option value="">Select Vehicle</option>
+
+                        <select
+                            name="vehicle_id"
+                            id="vehicle_id"
+                            class="form-select"
+                        >
+
+                            <option value="">Select Vehicle (Optional)</option>
+
                             @foreach($vehicles as $vehicle)
                                 <option
                                     value="{{ $vehicle->id }}"
@@ -423,19 +489,35 @@
                                     {{ $vehicle->plate_number ?? 'No Plate' }}
                                 </option>
                             @endforeach
+
                         </select>
+
                         @error('vehicle_id')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
+                        <div class="form-help">
+                            Vehicle can be assigned now or later.
+                        </div>
+
                     </div>
 
                     {{-- Driver --}}
+
                     <div class="form-group">
+
                         <label for="driver_id" class="form-label">
-                            Driver <span class="required-mark">*</span>
+                            Driver
                         </label>
-                        <select name="driver_id" id="driver_id" class="form-select" required>
-                            <option value="">Select Driver</option>
+
+                        <select
+                            name="driver_id"
+                            id="driver_id"
+                            class="form-select"
+                        >
+
+                            <option value="">Select Driver (Optional)</option>
+
                             @foreach($drivers as $driver)
                                 <option
                                     value="{{ $driver->id }}"
@@ -444,17 +526,45 @@
                                     {{ $driver->driver_name }}
                                 </option>
                             @endforeach
+
                         </select>
+
                         @error('driver_id')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
+                        <div class="form-help">
+                            Driver can be assigned now or later.
+                        </div>
+
+                    </div>
+
+                    {{-- Current Status --}}
+
+                    <div class="form-group">
+
+                        <label class="form-label">
+                            Current Status
+                        </label>
+
+                        <div class="status-display">
+                            {{ $assignment->status }}
+                        </div>
+
+                        <div class="form-help">
+                            Planned, Assigned and In Transit statuses are managed by the system.
+                        </div>
+
                     </div>
 
                     {{-- Start Date --}}
+
                     <div class="form-group">
+
                         <label for="start_date" class="form-label">
                             Start Date <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="date"
                             name="start_date"
@@ -463,16 +573,21 @@
                             value="{{ old('start_date', $assignment->start_date ? \Illuminate\Support\Carbon::parse($assignment->start_date)->format('Y-m-d') : '') }}"
                             required
                         >
+
                         @error('start_date')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- End Date --}}
+
                     <div class="form-group">
+
                         <label for="end_date" class="form-label">
                             End Date <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="date"
                             name="end_date"
@@ -481,16 +596,21 @@
                             value="{{ old('end_date', $assignment->end_date ? \Illuminate\Support\Carbon::parse($assignment->end_date)->format('Y-m-d') : '') }}"
                             required
                         >
+
                         @error('end_date')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Rate --}}
+
                     <div class="form-group">
+
                         <label for="rate" class="form-label">
                             Rate <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="number"
                             name="rate"
@@ -502,104 +622,89 @@
                             step="0.01"
                             required
                         >
+
                         @error('rate')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Rate Basis --}}
+
                     <div class="form-group">
+
                         <label for="rate_basis" class="form-label">
                             Rate Basis <span class="required-mark">*</span>
                         </label>
-                        <select name="rate_basis" id="rate_basis" class="form-select" required>
+
+                        <select
+                            name="rate_basis"
+                            id="rate_basis"
+                            class="form-select"
+                            required
+                        >
+
                             <option value="">Select Rate Basis</option>
-                            <option value="Per Day" {{ old('rate_basis', $assignment->rate_basis) === 'Per Day' ? 'selected' : '' }}>Per Day</option>
-                            <option value="Per Month" {{ old('rate_basis', $assignment->rate_basis) === 'Per Month' ? 'selected' : '' }}>Per Month</option>
-                            <option value="Per Trip" {{ old('rate_basis', $assignment->rate_basis) === 'Per Trip' ? 'selected' : '' }}>Per Trip</option>
-                            <option value="Fixed" {{ old('rate_basis', $assignment->rate_basis) === 'Fixed' ? 'selected' : '' }}>Fixed</option>
-                            <option value="Custom" {{ old('rate_basis', $assignment->rate_basis) === 'Custom' ? 'selected' : '' }}>Custom</option>
+
+                            @foreach(['Per Day', 'Per Month', 'Per Trip', 'Fixed', 'Custom'] as $basis)
+                                <option
+                                    value="{{ $basis }}"
+                                    {{ old('rate_basis', $assignment->rate_basis) === $basis ? 'selected' : '' }}
+                                >
+                                    {{ $basis }}
+                                </option>
+                            @endforeach
+
                         </select>
+
                         @error('rate_basis')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
                     </div>
+
                     {{-- Fuel Rule --}}
+
                     <div class="form-group">
+
                         <label for="fuel_rule" class="form-label">
-                            Fuel Rule <span class="required-mark">*</span>
+                            Fuel Rule
                         </label>
 
-                        <select name="fuel_rule" id="fuel_rule" class="form-select" required>
+                        <select
+                            name="fuel_rule"
+                            id="fuel_rule"
+                            class="form-select"
+                        >
+
                             <option value="">Select Fuel Rule</option>
 
-                            <option value="Included"
-                                {{ old('fuel_rule', $assignment->fuel_rule) === 'Included' ? 'selected' : '' }}>
-                                Included
-                            </option>
+                            @foreach(['Included', 'AL SHAQRA Cost', 'Client Reimbursable', 'Client Direct'] as $fuelRule)
+                                <option
+                                    value="{{ $fuelRule }}"
+                                    {{ old('fuel_rule', $assignment->fuel_rule) === $fuelRule ? 'selected' : '' }}
+                                >
+                                    {{ $fuelRule }}
+                                </option>
+                            @endforeach
 
-                            <option value="AL SHAQRA Cost"
-                                {{ old('fuel_rule', $assignment->fuel_rule) === 'AL SHAQRA Cost' ? 'selected' : '' }}>
-                                AL SHAQRA Cost
-                            </option>
-
-                            <option value="Client Reimbursable"
-                                {{ old('fuel_rule', $assignment->fuel_rule) === 'Client Reimbursable' ? 'selected' : '' }}>
-                                Client Reimbursable
-                            </option>
-
-                            <option value="Client Direct"
-                                {{ old('fuel_rule', $assignment->fuel_rule) === 'Client Direct' ? 'selected' : '' }}>
-                                Client Direct
-                            </option>
                         </select>
 
                         @error('fuel_rule')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
-                    </div>
 
-                    {{-- Status --}}
-                    <div class="form-group">
-                        <label for="status" class="form-label">
-                            Status <span class="required-mark">*</span>
-                        </label>
-
-                        <select name="status" id="status" class="form-select" required>
-                            <option value="">Select Status</option>
-
-                            @foreach([
-                                'Planned',
-                                'Assigned',
-                                'In Transit',
-                                'Delivered',
-                                'Closed',
-                                'Cancelled',
-                                'Suspended'
-                            ] as $status)
-                                <option
-                                    value="{{ $status }}"
-                                    {{ old('status', $assignment->status) === $status ? 'selected' : '' }}
-                                >
-                                    {{ $status }}
-                                </option>
-                            @endforeach
-                        </select>
-
-                        <div class="form-help">
-                            Status changes will also require Admin approval.
-                        </div>
-
-                        @error('status')
-                            <div class="validation-error">{{ $message }}</div>
-                        @enderror
                     </div>
 
                     {{-- Loading Date & Time --}}
+
                     <div class="form-group">
+
                         <label for="loading_date" class="form-label">
-                            Loading Date &amp; Time <span class="required-mark">*</span>
+                            Loading Date &amp; Time
+                            <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="text"
                             name="loading_date"
@@ -610,16 +715,22 @@
                             autocomplete="off"
                             required
                         >
-                        @error('loading_date')
+
+                       @error('loading_date')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     {{-- Delivery Date & Time --}}
+
                     <div class="form-group">
+
                         <label for="delivery_date" class="form-label">
-                            Delivery Date &amp; Time <span class="required-mark">*</span>
+                            Delivery Date &amp; Time
+                            <span class="required-mark">*</span>
                         </label>
+
                         <input
                             type="text"
                             name="delivery_date"
@@ -630,47 +741,234 @@
                             autocomplete="off"
                             required
                         >
+
                         <div class="form-help">
                             Delivery can be at the loading time or a later date and time.
                         </div>
+
                         @error('delivery_date')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
+                    </div>
+                    {{-- Freight Amount --}}
+
+                    <div class="form-group">
+
+                        <label for="freight_amount" class="form-label">
+                            Freight Amount
+                        </label>
+
+                        <input
+                            type="number"
+                            name="freight_amount"
+                            id="freight_amount"
+                            class="form-control"
+                            value="{{ old('freight_amount', $assignment->freight_amount) }}"
+                            min="0"
+                            max="99999999.99"
+                            step="0.01"
+                        >
+
+                        @error('freight_amount')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
+
                     </div>
 
                     {{-- Notes --}}
-                    <div class="form-group full-width">
-                        <label for="notes" class="form-label">Notes</label>
-                        <textarea
+
+                    <div class="form-group">
+
+                        <label for="notes" class="form-label">
+                            Notes
+                        </label>
+
+                        <input
+                            type="text"
                             name="notes"
                             id="notes"
                             class="form-control"
-                        >{{ old('notes', $assignment->notes) }}</textarea>
+                            value="{{ old('notes', $assignment->notes) }}"
+                        >
+
                         @error('notes')
                             <div class="validation-error">{{ $message }}</div>
                         @enderror
+
+                    </div>
+
+                    {{-- POD FILE --}}
+
+                    <div class="form-group full-width">
+
+                        <label for="pod_file" class="form-label">
+                            Proof of Delivery (POD)
+                        </label>
+
+                        <input
+                            type="file"
+                            name="pod_file"
+                            id="pod_file"
+                            class="form-control"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                        >
+
+                        @if($assignment->pod_file)
+                            <div class="current-pod">
+                                <strong>Current POD:</strong>
+
+                                <a
+                                    href="{{ asset('storage/' . $assignment->pod_file) }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    View Current File
+                                </a>
+                            </div>
+                        @endif
+
+                        <div class="form-help">
+                            Accepted formats: PDF, JPG, JPEG, PNG.
+                            Maximum size: 5 MB. Upload a file when submitting
+                            a Delivered request.
+                        </div>
+
+                        @error('pod_file')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
+
+                    </div>
+
+                    {{-- SPECIAL STATUS REQUEST --}}
+
+                    <div class="form-group full-width">
+
+                        <label for="status" class="form-label">
+                            Request Status Change
+                        </label>
+
+                        <select
+                            name="status"
+                            id="status"
+                            class="form-select"
+                        >
+
+                            <option value="">
+                                No status change — Save normal edits
+                            </option>
+
+                            <option
+                                value="Delivered"
+                                {{ old('status') === 'Delivered' ? 'selected' : '' }}
+                            >
+                                Delivered — Admin Approval Required
+                            </option>
+
+                            <option
+                                value="Cancelled"
+                                {{ old('status') === 'Cancelled' ? 'selected' : '' }}
+                            >
+                                Cancelled — Admin Approval Required
+                            </option>
+
+                            <option
+                                value="Suspended"
+                                {{ old('status') === 'Suspended' ? 'selected' : '' }}
+                            >
+                                Suspended — Admin Approval Required
+                            </option>
+
+                        </select>
+
+                        <div class="form-help">
+                            Only select a status when requesting delivery,
+                            cancellation or suspension.
+                        </div>
+
+                        @error('status')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
+
+                    </div>
+
+                    {{-- REASON --}}
+
+                    <div
+                        class="form-group full-width reason-group"
+                        id="assignment_reason_group"
+                    >
+
+                        <label for="reason" class="form-label">
+                            Reason <span class="required-mark">*</span>
+                        </label>
+
+                        <textarea
+                            name="reason"
+                            id="reason"
+                            class="form-control"
+                            maxlength="2000"
+                            placeholder="Enter the reason for cancellation or suspension..."
+                        >{{ old('reason') }}</textarea>
+
+                        <div class="form-help">
+                            Reason is required for Cancelled and Suspended requests.
+                        </div>
+
+                        @error('reason')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
+
+                    </div>
+
+                    {{-- DELIVERY INFORMATION --}}
+
+                    <div
+                        class="form-group full-width"
+                        id="assignment_delivery_help"
+                        style="display:none;"
+                    >
+
+                        <div class="workflow-notice" style="margin-bottom:0;">
+                            A POD file is required when submitting a Delivered request.
+                            The assignment will become Delivered only after Admin approval.
+                        </div>
+
                     </div>
 
                 </div>
 
                 {{-- ACTIONS --}}
+
                 <div class="form-actions">
-                    <a href="{{ route('assignments.index') }}" class="back-btn">
+
+                    <a
+                        href="{{ route('assignments.index') }}"
+                        class="back-btn"
+                    >
                         Cancel
                     </a>
 
-                    <button type="submit" class="update-btn">
-                        Submit For Approval
+                    <button
+                        type="submit"
+                        class="update-btn"
+                        id="assignment_submit_button"
+                    >
+                        Save Changes
                     </button>
+
                 </div>
 
             </form>
 
         </div>
+
     </div>
 
     {{-- PENDING LEAVE CONFIRMATION MODAL --}}
+
     @if(session('pending_sick_leave_warning'))
+
         <div
             class="sick-leave-modal-overlay"
             id="pendingSickLeaveModal"
@@ -678,6 +976,7 @@
             aria-modal="true"
             aria-labelledby="sickLeaveModalTitle"
         >
+
             <div class="sick-leave-modal">
 
                 <h3 id="sickLeaveModalTitle">
@@ -695,18 +994,22 @@
                 </p>
 
                 <ul class="sick-leave-date-list">
+
                     @foreach(session('pending_sick_leave_warning') as $leave)
+
                         <li>
                             <strong>{{ $leave['leave_type'] }} Leave:</strong>
                             {{ $leave['start_date'] }}
                             to
                             {{ $leave['end_date'] }}
                         </li>
+
                     @endforeach
+
                 </ul>
 
                 <p>
-                    Do you want to submit this assignment change for approval
+                    Do you want to proceed with this assignment change
                     despite the pending leave request?
                 </p>
 
@@ -735,17 +1038,27 @@
                     </button>
 
                 </div>
+
             </div>
+
         </div>
+
     @endif
 
 </div>
 
 {{-- FLATPICKR DATE & TIME PICKER --}}
+
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | FLATPICKR
+    |--------------------------------------------------------------------------
+    */
 
     if (typeof flatpickr !== 'undefined') {
 
@@ -774,7 +1087,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 instance.calendarContainer.appendChild(doneButton);
+
             }
+
         });
 
     } else {
@@ -783,39 +1098,141 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-});
-</script>
+    /*
+    |--------------------------------------------------------------------------
+    | SPECIAL STATUS REQUEST FIELDS
+    |--------------------------------------------------------------------------
+    */
 
-{{-- EXISTING PENDING LEAVE CONFIRMATION SCRIPT --}}
-@if(session('pending_sick_leave_warning'))
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const modal = document.getElementById('pendingSickLeaveModal');
-            const form = document.getElementById('assignmentEditForm');
-            const confirmButton = document.getElementById('confirmSickLeaveAssignment');
-            const cancelButton = document.getElementById('cancelSickLeaveConfirmation');
-            const confirmationInput = document.getElementById('confirm_pending_sick_leave');
+    const statusSelect =
+        document.getElementById('status');
 
-            if (!modal || !form || !confirmButton || !cancelButton || !confirmationInput) {
-                return;
+    const reasonGroup =
+        document.getElementById('assignment_reason_group');
+
+    const reasonInput =
+        document.getElementById('reason');
+
+    const deliveryHelp =
+        document.getElementById('assignment_delivery_help');
+
+    const podInput =
+        document.getElementById('pod_file');
+
+    const submitButton =
+        document.getElementById('assignment_submit_button');
+
+    const hasExistingPod =
+        {{ $assignment->pod_file ? 'true' : 'false' }};
+
+    function updateStatusFields() {
+
+        if (!statusSelect) {
+            return;
+        }
+
+        const selectedStatus = statusSelect.value;
+
+        const requiresReason =
+            selectedStatus === 'Cancelled' ||
+            selectedStatus === 'Suspended';
+
+        const requiresDelivery =
+            selectedStatus === 'Delivered';
+
+        if (reasonGroup) {
+            reasonGroup.style.display =
+                requiresReason ? 'flex' : 'none';
+        }
+
+        if (reasonInput) {
+            reasonInput.required = requiresReason;
+        }
+
+        if (deliveryHelp) {
+            deliveryHelp.style.display =
+                requiresDelivery ? 'block' : 'none';
+        }
+
+        if (podInput) {
+            podInput.required =
+                requiresDelivery && !hasExistingPod;
+        }
+
+        if (submitButton) {
+
+            if (requiresDelivery) {
+                submitButton.textContent = 'Submit Delivered Request';
+            } else if (requiresReason) {
+                submitButton.textContent = 'Submit Status Request';
+            } else {
+                submitButton.textContent = 'Save Changes';
             }
 
-            // No: close the warning without submitting the approval request.
-            cancelButton.addEventListener('click', function () {
-                modal.remove();
-                confirmationInput.value = '0';
-            });
+        }
 
-            // Yes: explicitly confirm and submit the original form again.
-            confirmButton.addEventListener('click', function () {
-                confirmationInput.value = '1';
-                confirmButton.disabled = true;
-                confirmButton.textContent = 'Processing...';
+    }
 
-                form.requestSubmit();
-            });
+    if (statusSelect) {
+
+        statusSelect.addEventListener('change', updateStatusFields);
+
+        updateStatusFields();
+
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PENDING LEAVE CONFIRMATION
+    |--------------------------------------------------------------------------
+    */
+
+    const modal =
+        document.getElementById('pendingSickLeaveModal');
+
+    const form =
+        document.getElementById('assignmentEditForm');
+
+    const confirmButton =
+        document.getElementById('confirmSickLeaveAssignment');
+
+    const cancelButton =
+        document.getElementById('cancelSickLeaveConfirmation');
+
+    const confirmationInput =
+        document.getElementById('confirm_pending_sick_leave');
+
+    if (
+        modal &&
+        form &&
+        confirmButton &&
+        cancelButton &&
+        confirmationInput
+    ) {
+
+        cancelButton.addEventListener('click', function () {
+
+            modal.remove();
+
+            confirmationInput.value = '0';
+
         });
-    </script>
-@endif
+
+        confirmButton.addEventListener('click', function () {
+
+            confirmationInput.value = '1';
+
+            confirmButton.disabled = true;
+
+            confirmButton.textContent = 'Processing...';
+
+            form.requestSubmit();
+
+        });
+
+    }
+
+});
+</script>
 
 @endsection

@@ -26,11 +26,19 @@ class Trip extends Model
         'rate',
         'freight_amount',
         'pod_file',
+
+        // Workflow timestamp
+        'delivered_at',
+
         'status',
         'remarks',
-
     ];
 
+    protected $casts = [
+        'trip_start' => 'datetime',
+        'trip_end' => 'datetime',
+        'delivered_at' => 'datetime',
+    ];
 
     /*
     |--------------------------------------------------------------------------
@@ -43,7 +51,6 @@ class Trip extends Model
         return $this->belongsTo(Assignment::class);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Client
@@ -54,7 +61,6 @@ class Trip extends Model
     {
         return $this->belongsTo(Client::class);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -67,7 +73,6 @@ class Trip extends Model
         return $this->belongsTo(Vehicle::class);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Driver
@@ -78,7 +83,6 @@ class Trip extends Model
     {
         return $this->belongsTo(Driver::class);
     }
-
 
     /*
     |--------------------------------------------------------------------------

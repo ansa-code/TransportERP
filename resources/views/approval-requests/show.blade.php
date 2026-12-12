@@ -184,6 +184,36 @@
         font-weight: 700;
     }
 
+    .pod-preview {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .pod-preview img {
+        display: block;
+        max-width: 220px;
+        max-height: 160px;
+        object-fit: contain;
+        padding: 4px;
+        background: #fff;
+        border: 1px solid #e5eaf1;
+        border-radius: 8px;
+    }
+
+    .pod-preview a {
+        color: #087cff;
+        font-size: 12px;
+        text-decoration: underline;
+    }
+
+    .pod-missing {
+        color: #dc3545;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
     .approval-review-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -428,6 +458,7 @@
                 'approval_status' => 'Approval Status',
                 'trip_start' => 'Trip Start',
                 'trip_end' => 'Trip End',
+                'pod_file' => 'Proof of Delivery (POD)',
                 'document_type' => 'Document Type',
                 'document_number' => 'Document Number',
                 'issue_date' => 'Issue Date',
@@ -551,9 +582,76 @@
                                 <td class="old-value">
                                     {{ $displayOld }}
                                 </td>
-
                                 <td class="new-value">
-                                    {{ $displayNew }}
+
+                                    @if($field === 'pod_file' && is_string($newValue) && $newValue !== '')
+
+                                        @php
+                                            $podExists = \Illuminate\Support\Facades\Storage::disk('public')
+                                                ->exists($newValue);
+
+                                            $podUrl = $podExists
+                                                ? \Illuminate\Support\Facades\Storage::disk('public')->url($newValue)
+                                                : null;
+
+                                            $podExtension = strtolower(
+                                                pathinfo($newValue, PATHINFO_EXTENSION)
+                                            );
+
+                                            $isPodImage = in_array(
+                                                $podExtension,
+                                                ['jpg', 'jpeg', 'png', 'webp'],
+                                                true
+                                            );
+
+                                            $isPodPdf = $podExtension === 'pdf';
+                                        @endphp
+
+                                        @if($podExists)
+
+                                            <div class="pod-preview">
+
+                                                @if($isPodImage)
+                                                    <a href="{{ $podUrl }}" target="_blank" rel="noopener noreferrer">
+                                                        <img
+                                                            src="{{ $podUrl }}"
+                                                            alt="Proof of Delivery"
+                                                        >
+                                                    </a>
+                                                @elseif($isPodPdf)
+                                                    <a href="{{ $podUrl }}" target="_blank" rel="noopener noreferrer">
+                                                        View POD PDF
+                                                    </a>
+                                                @endif
+
+                                                <a href="{{ $podUrl }}" target="_blank" rel="noopener noreferrer">
+                                                    Open / View POD File
+                                                </a>
+
+                                                <a href="{{ $podUrl }}" download>
+                                                    Download POD
+                                                </a>
+
+                                            </div>
+
+                                        @else
+
+                                            <div class="pod-missing">
+                                                POD file not found in public storage.
+                                            </div>
+
+                                            <div style="font-size:11px;color:#64748b;margin-top:5px;">
+                                                {{ $newValue }}
+                                            </div>
+
+                                        @endif
+
+                                    @else
+
+                                        {{ $displayNew }}
+
+                                    @endif
+
                                 </td>
                             </tr>
 
@@ -565,6 +663,7 @@
         </div>
 
     @endif
+
     {{-- REVIEW DECISION --}}
     @if($approvalRequest->status === 'Pending')
 

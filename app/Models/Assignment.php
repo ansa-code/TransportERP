@@ -38,6 +38,10 @@ class Assignment extends Model
         'loading_date',
         'delivery_date',
         'freight_amount',
+        'pod_file',
+
+        // Workflow timestamp
+        'delivered_at',
 
         // Status
         'status',
@@ -50,46 +54,23 @@ class Assignment extends Model
     protected $casts = [
         'loading_date' => 'datetime',
         'delivery_date' => 'datetime',
+        'delivered_at' => 'datetime',
     ];
-
-    /*
-    |--------------------------------------------------------------------------
-    | Client
-    |--------------------------------------------------------------------------
-    */
 
     public function client()
     {
         return $this->belongsTo(Client::class);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Vehicle
-    |--------------------------------------------------------------------------
-    */
-
     public function vehicle()
     {
         return $this->belongsTo(Vehicle::class);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Driver
-    |--------------------------------------------------------------------------
-    */
-
     public function driver()
     {
         return $this->belongsTo(Driver::class);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Invoices
-    |--------------------------------------------------------------------------
-    */
 
     public function invoices(): BelongsToMany
     {
