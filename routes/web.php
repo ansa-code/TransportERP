@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Artisan;
 
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PasswordResetController;
@@ -49,6 +50,50 @@ Route::get('/login', function () {
 })->name('login');
 
 Route::post('/login', [LoginController::class, 'login']);
+
+/*
+|--------------------------------------------------------------------------
+| External Scheduler Route
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/scheduler/run', function () {
+
+    $secret = config('services.scheduler.secret');
+    $providedToken = request()->bearerToken();
+
+    if (!is_string($secret) || $secret === '') {
+        return response()->json([
+            'success' => false,
+            'message' => 'Scheduler secret is not configured.',
+        ], 503);
+    }
+
+    if (
+        !is_string($providedToken) ||
+        !hash_equals($secret, $providedToken)
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Unauthorized.',
+        ], 401);
+    }
+
+    $exitCode = Artisan::call('schedule:run');
+
+    if ($exitCode !== 0) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Scheduler execution failed.',
+        ], 500);
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Scheduler executed successfully.',
+    ]);
+
+})->name('scheduler.run');
 
 /*
 |--------------------------------------------------------------------------
@@ -108,17 +153,11 @@ Route::middleware(['auth'])->group(function () {
     */
 
     Route::resource('vehicles', VehicleController::class);
-
     Route::resource('drivers', DriverController::class);
-
     Route::resource('clients', ClientController::class);
-
     Route::resource('assignments', AssignmentController::class);
-
     Route::resource('trips', TripController::class);
-
     Route::resource('maintenances', MaintenanceController::class);
-
     Route::resource('leaves', LeaveController::class);
 
     /*
