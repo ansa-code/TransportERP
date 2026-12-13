@@ -180,22 +180,6 @@
         display: flex;
     }
 
-    .approval-notice {
-        padding: 14px 16px;
-        border: 1px solid #bfdbfe;
-        border-radius: 8px;
-        background: #eff6ff;
-        color: #1e40af;
-        font-size: 13px;
-        line-height: 1.6;
-    }
-
-    .approval-notice strong {
-        display: block;
-        margin-bottom: 3px;
-        font-size: 13px;
-    }
-
     .form-footer {
         display: flex;
         justify-content: flex-end;
@@ -311,8 +295,6 @@
         >
             @csrf
 
-            <input type="hidden" name="status" value="pending">
-
             <div class="form-section">
 
                 <h2 class="form-section-title">
@@ -425,6 +407,7 @@
 
                 </div>
             </div>
+
             <div class="form-section">
 
                 <h2 class="form-section-title">
@@ -484,7 +467,6 @@
                             <span class="field-error">{{ $message }}</span>
                         @enderror
                     </div>
-
                     <div class="form-group related-select-wrapper" id="vehicle-wrapper">
 
                         <label for="vehicle_related_id" class="form-label">
@@ -509,7 +491,6 @@
                                 </option>
                             @endforeach
                         </select>
-
                     </div>
 
                     <div class="form-group related-select-wrapper" id="driver-wrapper">
@@ -616,7 +597,7 @@
                 </h2>
 
                 <p class="form-section-subtitle">
-                    Upload the document file for Admin review.
+                    Upload the document file.
                 </p>
 
                 <div class="form-grid">
@@ -669,24 +650,6 @@
                 </div>
 
             </div>
-            <div class="form-section">
-
-                <h2 class="form-section-title">
-                    Approval Status
-                </h2>
-
-                <p class="form-section-subtitle">
-                    Your uploaded document will be reviewed by an Admin.
-                </p>
-
-                <div class="approval-notice">
-                    <strong>Pending Admin Approval</strong>
-
-                    After submission, this document will be sent to the Admin
-                    for review. It will become active/current only after approval.
-                </div>
-
-            </div>
 
             <div class="form-footer">
 
@@ -698,7 +661,7 @@
                 </a>
 
                 <button type="submit" class="submit-btn">
-                    Submit For Approval
+                    Upload Document
                 </button>
 
             </div>

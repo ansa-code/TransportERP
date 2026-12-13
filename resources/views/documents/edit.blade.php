@@ -243,22 +243,6 @@
         padding-left: 18px;
     }
 
-    .approval-notice {
-        padding: 14px 16px;
-        border: 1px solid #bfdbfe;
-        border-radius: 8px;
-        background: #eff6ff;
-        color: #1e40af;
-        font-size: 13px;
-        line-height: 1.6;
-    }
-
-    .approval-notice strong {
-        display: block;
-        margin-bottom: 3px;
-        font-size: 13px;
-    }
-
     .status-display {
         display: inline-flex;
         align-items: center;
@@ -329,7 +313,7 @@
             <h1 class="document-edit-title">Edit Document</h1>
 
             <p class="document-edit-subtitle">
-                Update document details and submit your changes for Admin approval.
+                Update document details directly.
             </p>
         </div>
 
@@ -482,6 +466,7 @@
 
             </div>
         </div>
+
         <div class="form-section">
 
             <h2 class="section-heading">
@@ -552,7 +537,6 @@
                         </div>
                     @enderror
                 </div>
-
                 <div class="form-group">
 
                     <div id="vehicle-wrapper" class="entity-select">
@@ -706,10 +690,6 @@
                             {{ ucfirst($document->status) }}
                         </span>
                     </div>
-
-                    <div class="form-hint">
-                        Document status cannot be changed directly. Changes require Admin approval.
-                    </div>
                 </div>
 
                 <div class="form-group">
@@ -758,25 +738,6 @@
             </div>
 
         </div>
-        <div class="form-section">
-
-            <h2 class="section-heading">
-                Approval Status
-            </h2>
-
-            <p class="section-description">
-                Your changes will be reviewed before being applied to the current document.
-            </p>
-
-            <div class="approval-notice">
-                <strong>Submit Changes For Admin Approval</strong>
-
-                Your existing approved document will remain unchanged until
-                an Admin reviews and approves these changes. If rejected,
-                the original document details will remain intact.
-            </div>
-
-        </div>
 
         <div class="form-footer">
 
@@ -791,7 +752,7 @@
                 type="submit"
                 class="btn-primary-erp"
             >
-                Submit For Approval
+                Save Changes
             </button>
 
         </div>

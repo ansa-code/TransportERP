@@ -234,18 +234,7 @@
         white-space: pre-wrap;
     }
 
-    .document-approval-notice {
-        padding: 14px 16px;
-        margin-bottom: 18px;
-        border: 1px solid #fcd34d;
-        border-radius: 10px;
-        background: #fffbeb;
-        color: #92400e;
-        font-size: 14px;
-        line-height: 1.6;
-    }
-
-    .document-rejected-notice {
+    .document-validation-notice {
         padding: 14px 16px;
         margin-bottom: 18px;
         border: 1px solid #fecaca;
@@ -460,18 +449,6 @@
 
     </div>
 
-    @if($document->status === 'pending')
-        <div class="document-approval-notice">
-            <strong>Pending Admin Approval:</strong>
-            This document has been submitted for approval. It will become the active document only after an Admin or Super Admin approves it.
-        </div>
-    @elseif($document->status === 'rejected')
-        <div class="document-rejected-notice">
-            <strong>Document Rejected:</strong>
-            This document upload was rejected and is not the current active version.
-        </div>
-    @endif
-
     <div class="document-section">
 
         <h3 class="document-section-title">
@@ -613,13 +590,8 @@
                 Replace Document
             </h3>
 
-            <div class="document-approval-notice">
-                <strong>Approval Required:</strong>
-                The replacement will be submitted as a new version for Admin approval. Your current approved document will remain active until the replacement is approved.
-            </div>
-
             @if($errors->any())
-                <div class="document-rejected-notice">
+                <div class="document-validation-notice">
                     <strong>Please correct the following errors:</strong>
 
                     <ul style="margin: 8px 0 0; padding-left: 20px;">
@@ -775,7 +747,7 @@
                         type="submit"
                         class="document-btn document-btn-edit"
                     >
-                        Submit Replacement For Approval
+                        Replace Document
                     </button>
 
                 </div>
@@ -793,7 +765,7 @@
             </h3>
 
             <p class="document-notes">
-                Replacement is available only for the current approved document version.
+                Replacement is available only for the current document version.
             </p>
 
         </div>
@@ -837,10 +809,6 @@
 
                         @if($document->parentDocument->is_current)
                             — Current
-                        @elseif($document->parentDocument->status === 'pending')
-                            — Pending Approval
-                        @elseif($document->parentDocument->status === 'rejected')
-                            — Rejected
                         @else
                             — {{ ucfirst($document->parentDocument->status) }}
                         @endif
@@ -893,10 +861,6 @@
                                 <td>
                                     @if($version->is_current)
                                         Current
-                                    @elseif($version->status === 'pending')
-                                        Pending Approval
-                                    @elseif($version->status === 'rejected')
-                                        Rejected
                                     @elseif($version->status === 'archived')
                                         Previous
                                     @else
