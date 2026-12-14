@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
 
 class LoginController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => 'required|email',
@@ -18,6 +19,15 @@ class LoginController extends Controller
 
             $request->session()->regenerate();
 
+            if (!$request->user()->hasVerifiedEmail()) {
+                return redirect()
+                    ->route('verification.notice')
+                    ->with(
+                        'warning',
+                        'Please verify your email address before accessing the system.'
+                    );
+            }
+
             return redirect()->intended('/dashboard');
         }
 
@@ -26,7 +36,7 @@ class LoginController extends Controller
         ])->withInput();
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
 
